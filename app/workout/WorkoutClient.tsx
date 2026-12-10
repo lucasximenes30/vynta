@@ -3,9 +3,11 @@
 import dynamic from 'next/dynamic'
 import type { RunnerDay } from '@/lib/workoutDraft'
 import type { WorkoutPdfDay } from '@/lib/workoutPdfExport'
+import type { WorkoutEvolutionDTO } from '@/lib/workoutEvolution'
 import { workoutDateKey } from '@/lib/workoutTime'
 const WorkoutRunner = dynamic(() => import('./WorkoutRunner'), { ssr: false })
 const ShareWorkoutModal = dynamic(() => import('./ShareWorkoutModal'), { ssr: false })
+const WorkoutEvolutionSection = dynamic(() => import('./WorkoutEvolutionSection'), { ssr: false })
 
 import { logoutAndRedirect } from '@/lib/logout'
 
@@ -417,6 +419,7 @@ export default function WorkoutClient({
   const [todayWorkoutLogError, setTodayWorkoutLogError] = useState('')
   const [workoutToastMessage, setWorkoutToastMessage] = useState('')
   const [userStats, setUserStats] = useState<UserStatsDTO | null>(null)
+  const [workoutEvolution, setWorkoutEvolution] = useState<WorkoutEvolutionDTO | null>(null)
   const [workoutRanking, setWorkoutRanking] = useState<WorkoutRankingEntryDTO[]>([])
   const [currentUserRankingPosition, setCurrentUserRankingPosition] = useState<number | null>(null)
   const [loadingWorkoutPerformance, setLoadingWorkoutPerformance] = useState(true)
@@ -601,7 +604,7 @@ export default function WorkoutClient({
           fetch('/api/stats/ranking?limit=5', { cache: 'no-store' }),
         ])
 
-        const statsPayload: { error?: string; stats?: UserStatsDTO } = await statsResponse
+        const statsPayload: { error?: string; stats?: UserStatsDTO; evolution?: WorkoutEvolutionDTO } = await statsResponse
           .json()
           .catch(() => ({}))
         const rankingPayload: {
@@ -623,6 +626,7 @@ export default function WorkoutClient({
         }
 
         const nextStats = statsPayload.stats ?? null
+        const nextEvolution = statsPayload.evolution ?? null
         const nextRanking = rankingPayload.ranking ?? []
         const nextPosition =
           typeof rankingPayload.currentUserPosition === 'number'
@@ -630,6 +634,7 @@ export default function WorkoutClient({
             : null
 
         setUserStats(nextStats)
+        setWorkoutEvolution(nextEvolution)
         setWorkoutRanking(nextRanking)
         setCurrentUserRankingPosition(nextPosition)
 
@@ -1596,8 +1601,138 @@ export default function WorkoutClient({
         <nav aria-label="Áreas de treinos" className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-200/60 p-1 dark:bg-surface-900">
           {([{ id: 'today', label: 'Hoje' }, { id: 'plan', label: 'Ficha' }, { id: 'progress', label: 'Progresso' }] as const).map(tab => <button key={tab.id} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={`min-h-11 rounded-xl px-2 text-sm font-semibold transition-colors motion-reduce:transition-none ${activeTab === tab.id ? 'bg-white text-brand-700 shadow-sm dark:bg-surface-800 dark:text-brand-300' : 'text-surface-500 hover:text-surface-900 dark:hover:text-surface-100'}`}>{tab.label}</button>)}
         </nav>
+        {activeTab === 'progress' && (
+          <div className="space-y-4">
+            <WorkoutEvolutionSection
+              evolution={workoutEvolution}
+              loading={loadingWorkoutPerformance}
+              locale={locale}
+            />
+
+            <section className="animate-dashboard-fade grid gap-4 lg:grid-cols-2">
+              <article className="card relative overflow-hidden">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-brand-500/10 to-transparent" />
+
+                <div className="relative">
+                  <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
+                    {locale === 'pt-BR' ? 'Seu desempenho' : 'Your performance'}
+                  </h3>
+
+                  <div className="mt-4 space-y-2.5">
+                    <div className="flex items-center justify-between rounded-xl border border-surface-200/80 bg-surface-50/70 px-3 py-2.5 dark:border-surface-700/70 dark:bg-surface-900/60">
+                      <p className="text-sm text-surface-600 dark:text-surface-300">
+                        🔥 {locale === 'pt-BR' ? 'Streak atual' : 'Current streak'}
+                      </p>
+                      <p className="text-base font-semibold tabular-nums text-surface-900 dark:text-surface-100">
+                        {loadingWorkoutPerformance ? '...' : userStats?.currentStreak ?? 0}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-xl border border-surface-200/80 bg-surface-50/70 px-3 py-2.5 dark:border-surface-700/70 dark:bg-surface-900/60">
+                      <p className="text-sm text-surface-600 dark:text-surface-300">
+                        🏆 {locale === 'pt-BR' ? 'Melhor sequência' : 'Best streak'}
+                      </p>
+                      <p className="text-base font-semibold tabular-nums text-surface-900 dark:text-surface-100">
+                        {loadingWorkoutPerformance ? '...' : userStats?.longestStreak ?? 0}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-xl border border-surface-200/80 bg-surface-50/70 px-3 py-2.5 dark:border-surface-700/70 dark:bg-surface-900/60">
+                      <p className="text-sm text-surface-600 dark:text-surface-300">
+                        ⚡ {locale === 'pt-BR' ? 'Score total' : 'Total score'}
+                      </p>
+                      <p className="text-base font-semibold tabular-nums text-surface-900 dark:text-surface-100">
+                        {loadingWorkoutPerformance
+                          ? '...'
+                          : scoreNumberFormatter.format(userStats?.score ?? 0)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article className="card relative overflow-hidden">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-brand-500/10 to-transparent" />
+
+                <div className="relative">
+                  <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
+                    {locale === 'pt-BR' ? 'Ranking geral' : 'Overall ranking'}
+                  </h3>
+
+                  {loadingWorkoutPerformance ? (
+                    <p className="mt-4 text-sm text-surface-500 dark:text-surface-400">
+                      {locale === 'pt-BR' ? 'Carregando ranking...' : 'Loading ranking...'}
+                    </p>
+                  ) : workoutRanking.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-dashed border-surface-300/80 bg-surface-50/70 px-3 py-3 text-sm text-surface-500 dark:border-surface-700/70 dark:bg-surface-900/50 dark:text-surface-400">
+                      {locale === 'pt-BR'
+                        ? 'Ainda não há pontuação suficiente para montar o ranking.'
+                        : 'There is not enough score yet to build the ranking.'}
+                    </p>
+                  ) : (
+                    <div className="mt-4 max-h-72 overflow-y-auto pr-1">
+                      <ol className="space-y-2">
+                        {workoutRanking.map((entry) => {
+                          const isCurrentUser = entry.userId === session.userId || entry.isCurrentUser
+
+                          return (
+                            <li
+                              key={entry.userId}
+                              className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
+                                isCurrentUser
+                                  ? 'border-brand-400/70 bg-brand-50/80 dark:border-brand-500/50 dark:bg-brand-900/25'
+                                  : 'border-surface-200/80 bg-surface-50/70 dark:border-surface-700/70 dark:bg-surface-900/60'
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-surface-300/80 bg-white text-xs font-semibold text-surface-700 dark:border-surface-600 dark:bg-surface-900 dark:text-surface-200">
+                                  {entry.position}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium text-surface-900 dark:text-surface-100">
+                                    {entry.name}
+                                    {isCurrentUser
+                                      ? locale === 'pt-BR'
+                                        ? ' (você)'
+                                        : ' (you)'
+                                      : ''}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] text-surface-500 dark:text-surface-400">
+                                    🔥 {entry.currentStreak}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <p className="shrink-0 text-sm font-semibold tabular-nums text-surface-900 dark:text-surface-100">
+                                ⚡ {scoreNumberFormatter.format(entry.score)}
+                              </p>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    </div>
+                  )}
+
+                  {!loadingWorkoutPerformance && !isCurrentUserInTopRanking && currentUserRankingPosition && (
+                    <p className="mt-3 text-xs text-surface-500 dark:text-surface-400">
+                      {locale === 'pt-BR'
+                        ? `Sua posição atual: #${currentUserRankingPosition}`
+                        : `Your current position: #${currentUserRankingPosition}`}
+                    </p>
+                  )}
+                </div>
+              </article>
+            </section>
+
+            {workoutPerformanceError && (
+              <p className="rounded-xl border border-red-200/80 bg-red-50/80 px-3 py-2 text-xs text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
+                {workoutPerformanceError}
+              </p>
+            )}
+          </div>
+        )}
         <WorkoutRunner showHistory={activeTab === 'progress'} userId={session.userId} requestedDay={requestedRunnerDay} onConsumed={consumeRunnerRequest} onSaved={onRunnerSaved} />
-        {!plan ? (
+        {!plan && activeTab !== 'progress' ? (
           <section className="card animate-dashboard-fade relative flex min-h-[65vh] flex-col items-center justify-center overflow-hidden px-6 py-14 text-center">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-brand-500/10 to-transparent" />
 
@@ -1619,7 +1754,7 @@ export default function WorkoutClient({
               {locale === 'pt-BR' ? 'Criar plano de treino' : 'Create workout plan'}
             </button>
           </section>
-        ) : (
+        ) : plan ? (
           <>
             {activeTab === 'plan' && (<section className="card animate-dashboard-fade space-y-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1911,127 +2046,6 @@ export default function WorkoutClient({
               </div>
             </section>)}
 
-            {activeTab === 'progress' && (<section className="animate-dashboard-fade grid gap-4 lg:grid-cols-2">
-              <article className="card relative overflow-hidden">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-brand-500/10 to-transparent" />
-
-                <div className="relative">
-                  <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
-                    {locale === 'pt-BR' ? 'Seu desempenho' : 'Your performance'}
-                  </h3>
-
-                  <div className="mt-4 space-y-2.5">
-                    <div className="flex items-center justify-between rounded-xl border border-surface-200/80 bg-surface-50/70 px-3 py-2.5 dark:border-surface-700/70 dark:bg-surface-900/60">
-                      <p className="text-sm text-surface-600 dark:text-surface-300">
-                        🔥 {locale === 'pt-BR' ? 'Streak atual' : 'Current streak'}
-                      </p>
-                      <p className="text-base font-semibold text-surface-900 dark:text-surface-100">
-                        {loadingWorkoutPerformance ? '...' : userStats?.currentStreak ?? 0}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-xl border border-surface-200/80 bg-surface-50/70 px-3 py-2.5 dark:border-surface-700/70 dark:bg-surface-900/60">
-                      <p className="text-sm text-surface-600 dark:text-surface-300">
-                        🏆 {locale === 'pt-BR' ? 'Melhor sequencia' : 'Best streak'}
-                      </p>
-                      <p className="text-base font-semibold text-surface-900 dark:text-surface-100">
-                        {loadingWorkoutPerformance ? '...' : userStats?.longestStreak ?? 0}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-xl border border-surface-200/80 bg-surface-50/70 px-3 py-2.5 dark:border-surface-700/70 dark:bg-surface-900/60">
-                      <p className="text-sm text-surface-600 dark:text-surface-300">
-                        ⚡ {locale === 'pt-BR' ? 'Score total' : 'Total score'}
-                      </p>
-                      <p className="text-base font-semibold text-surface-900 dark:text-surface-100">
-                        {loadingWorkoutPerformance
-                          ? '...'
-                          : scoreNumberFormatter.format(userStats?.score ?? 0)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </article>
-
-              <article className="card relative overflow-hidden">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-brand-500/10 to-transparent" />
-
-                <div className="relative">
-                  <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
-                    {locale === 'pt-BR' ? 'Ranking geral' : 'Overall ranking'}
-                  </h3>
-
-                  {loadingWorkoutPerformance ? (
-                    <p className="mt-4 text-sm text-surface-500 dark:text-surface-400">
-                      {locale === 'pt-BR' ? 'Carregando ranking...' : 'Loading ranking...'}
-                    </p>
-                  ) : workoutRanking.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-dashed border-surface-300/80 bg-surface-50/70 px-3 py-3 text-sm text-surface-500 dark:border-surface-700/70 dark:bg-surface-900/50 dark:text-surface-400">
-                      {locale === 'pt-BR'
-                        ? 'Ainda nao ha pontuacao suficiente para montar o ranking.'
-                        : 'There is not enough score yet to build the ranking.'}
-                    </p>
-                  ) : (
-                    <div className="mt-4 max-h-72 overflow-y-auto pr-1">
-                      <ol className="space-y-2">
-                        {workoutRanking.map((entry) => {
-                          const isCurrentUser = entry.userId === session.userId || entry.isCurrentUser
-
-                          return (
-                            <li
-                              key={entry.userId}
-                              className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
-                                isCurrentUser
-                                  ? 'border-brand-400/70 bg-brand-50/80 dark:border-brand-500/50 dark:bg-brand-900/25'
-                                  : 'border-surface-200/80 bg-surface-50/70 dark:border-surface-700/70 dark:bg-surface-900/60'
-                              }`}
-                            >
-                              <div className="flex min-w-0 items-center gap-3">
-                                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-surface-300/80 bg-white text-xs font-semibold text-surface-700 dark:border-surface-600 dark:bg-surface-900 dark:text-surface-200">
-                                  {entry.position}
-                                </span>
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-medium text-surface-900 dark:text-surface-100">
-                                    {entry.name}
-                                    {isCurrentUser
-                                      ? locale === 'pt-BR'
-                                        ? ' (voce)'
-                                        : ' (you)'
-                                      : ''}
-                                  </p>
-                                  <p className="mt-0.5 text-[11px] text-surface-500 dark:text-surface-400">
-                                    🔥 {entry.currentStreak}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <p className="shrink-0 text-sm font-semibold text-surface-900 dark:text-surface-100">
-                                ⚡ {scoreNumberFormatter.format(entry.score)}
-                              </p>
-                            </li>
-                          )
-                        })}
-                      </ol>
-                    </div>
-                  )}
-
-                  {!loadingWorkoutPerformance && !isCurrentUserInTopRanking && currentUserRankingPosition && (
-                    <p className="mt-3 text-xs text-surface-500 dark:text-surface-400">
-                      {locale === 'pt-BR'
-                        ? `Sua posicao atual: #${currentUserRankingPosition}`
-                        : `Your current position: #${currentUserRankingPosition}`}
-                    </p>
-                  )}
-                </div>
-              </article>
-            </section>)}
-
-            {workoutPerformanceError && (
-              <p className="rounded-xl border border-red-200/80 bg-red-50/80 px-3 py-2 text-xs text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
-                {workoutPerformanceError}
-              </p>
-            )}
-
             {activeTab === 'plan' && (<section className="card animate-dashboard-fade">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
@@ -2253,7 +2267,7 @@ export default function WorkoutClient({
               )}
             </section>)}
           </>
-        )}
+        ) : null}
       </main>
 
       {workoutToastMessage && (

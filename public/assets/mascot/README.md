@@ -6,6 +6,7 @@ para tutoriais e publicações, mantendo a logo e os avatares oficiais intactos.
 - `guide-pointing-v1`: feliz, apontando; orientação/tutorial.
 - `concerned-v1`: preocupado; dificuldades e identificação, sem dramatização.
 - `celebrating-v1`: feliz, braços abertos; acolhimento e conquistas.
+- `workout-level-1` a `workout-level-4`: evolução de treino (Semente, No Ritmo, Forte, Lendário) para a aba Progresso em Treinos.
 
 PNG: matriz gerada com transparência. WebP: export de 640 px, com alpha, para UI.
 Geração com referência na B1 e depois no primeiro personagem, usando imagegen.

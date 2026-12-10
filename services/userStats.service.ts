@@ -1,4 +1,5 @@
 import { workoutDateKey } from '@/lib/workoutSession'
+import { computeWorkoutEvolution, type WorkoutEvolutionDTO } from '@/lib/workoutEvolution'
 import { prisma } from '@/lib/prisma'
 import { cache } from 'react'
 
@@ -144,6 +145,31 @@ export const getUserStats = cache(async (userId: string): Promise<UserStatsDTO> 
   const stats = await ensureUserStatsRecord(userId, prisma)
   return toUserStatsDTO(stats)
 })
+
+export const getUserStatsWithEvolution = cache(
+  async (userId: string): Promise<{ stats: UserStatsDTO; evolution: WorkoutEvolutionDTO }> => {
+    const [statsRecord, sessions, legacyLogs] = await Promise.all([
+      ensureUserStatsRecord(userId, prisma),
+      prisma.workoutSession.findMany({
+        where: { userId },
+        select: { date: true },
+      }),
+      prisma.workoutLog.findMany({
+        where: { userId, completed: true },
+        select: { date: true },
+      }),
+    ])
+
+    const stats = toUserStatsDTO(statsRecord)
+    const evolution = computeWorkoutEvolution({
+      sessionDates: sessions.map((row) => row.date),
+      legacyLogDates: legacyLogs.map((row) => row.date),
+      longestStreak: stats.longestStreak,
+    })
+
+    return { stats, evolution }
+  }
+)
 
 export async function registerWorkoutCompletion(
   userId: string,

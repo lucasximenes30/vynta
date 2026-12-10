@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 import { workoutSessionSchema } from '../lib/workoutSession'
 import { workoutDateKey, workoutDayBounds, parseWorkoutReps, parseWorkoutWeight } from '../lib/workoutTime'
 import { elapsedSeconds, newWorkoutDraft, readWorkoutDraft, writeWorkoutDraft } from '../lib/workoutDraft'
+import { computeWorkoutEvolution } from '../lib/workoutEvolution'
 
 async function isolated(entry: string, mocks: Record<string, string>) {
   const result = await build({ entryPoints: [resolve(entry)], bundle: true, platform: 'node', format: 'cjs', packages: 'external', write: false, logLevel: 'silent', plugins: [{ name: 'workout-mocks', setup(builder) {
@@ -29,6 +30,57 @@ export async function checkWorkout() {
   assert.equal(workoutDateKey(new Date('2026-11-15T02:59:59Z')), '2026-11-14')
   assert.equal(workoutDateKey(new Date('2026-11-15T03:00:00Z')), '2026-11-15')
   assert.equal(workoutDayBounds(new Date('2026-11-15T02:00:00Z')).start.toISOString(), '2026-11-14T03:00:00.000Z')
+
+  // Brotô workout evolution & achievements
+  const refNow = new Date('2026-12-10T18:00:00Z') // Thu 2026-12-10 15:00 Sao Paulo (weekdayIndex 3)
+  const emptyEvo = computeWorkoutEvolution({ sessionDates: [], legacyLogDates: [], longestStreak: 0, now: refNow })
+  assert.equal(emptyEvo.level, 1)
+  assert.equal(emptyEvo.activeDaysLast30d, 0)
+  assert.equal(emptyEvo.remainingForNextLevel, 4)
+  assert.equal(emptyEvo.progressPercent, 0)
+  assert.equal(emptyEvo.unlockedAchievementsCount, 0)
+  assert.equal(emptyEvo.weekDays.length, 7)
+  assert.equal(emptyEvo.weekDays[0].dateKey, '2026-12-07', 'week starts on Monday in Sao Paulo')
+  assert.equal(emptyEvo.weekDays[3].isToday, true)
+
+  // Same-day session + legacy midnight UTC check-in + late-night UTC session never double-count
+  const dedupEvo = computeWorkoutEvolution({
+    sessionDates: [
+      new Date('2026-12-10T15:00:00Z'), // 2026-12-10 SP
+      new Date('2026-12-11T02:30:00Z'), // 2026-12-10 23:30 SP -> same day
+    ],
+    legacyLogDates: [
+      new Date('2026-12-10T00:00:00Z'), // legacy midnight UTC label for 2026-12-10
+    ],
+    longestStreak: 1,
+    now: refNow,
+  })
+  assert.equal(dedupEvo.totalWorkoutDays, 1, 'session and legacy check-in on same day count once')
+  assert.equal(dedupEvo.activeDaysLast30d, 1)
+  assert.equal(dedupEvo.activeDaysThisWeek, 1)
+  assert.equal(dedupEvo.weekDays[3].trained, true)
+
+  // Thresholds: 4 -> Lv2, 12 -> Lv3, 20 -> Lv4
+  const makeDays = (count: number, offsetDays = 0) =>
+    Array.from({ length: count }, (_, i) => new Date(Date.UTC(2026, 11, 10 - offsetDays - i, 15, 0, 0)))
+  assert.equal(computeWorkoutEvolution({ sessionDates: makeDays(3), legacyLogDates: [], now: refNow }).level, 1)
+  assert.equal(computeWorkoutEvolution({ sessionDates: makeDays(4), legacyLogDates: [], now: refNow }).level, 2)
+  assert.equal(computeWorkoutEvolution({ sessionDates: makeDays(12), legacyLogDates: [], now: refNow }).level, 3)
+  const lv4 = computeWorkoutEvolution({ sessionDates: makeDays(20), legacyLogDates: [], now: refNow })
+  assert.equal(lv4.level, 4)
+  assert.equal(lv4.nextLevel, null)
+  assert.equal(lv4.progressPercent, 100)
+
+  // Rolling 30d decays current shape while permanent achievements stay unlocked
+  const rested = computeWorkoutEvolution({ sessionDates: makeDays(15, 35), legacyLogDates: [], longestStreak: 7, now: refNow })
+  assert.equal(rested.activeDaysLast30d, 0)
+  assert.equal(rested.level, 1)
+  assert.equal(rested.highestLevelReached, 3)
+  assert.equal(rested.best30dWindow, 15)
+  assert.equal(rested.achievements.find(a => a.id === 'month_constant')?.unlocked, true)
+  assert.equal(rested.achievements.find(a => a.id === 'streak_7')?.unlocked, true)
+  assert.equal(rested.achievements.find(a => a.id === 'fifteen_workouts')?.unlocked, true)
+  assert.equal(rested.achievements.find(a => a.id === 'thirty_workouts')?.unlocked, false)
   const state = globalThis as any
   const originalStorage = state.localStorage
   const storage = new Map<string, string>()
