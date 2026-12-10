@@ -2,8 +2,10 @@
 
 import dynamic from 'next/dynamic'
 import type { RunnerDay } from '@/lib/workoutDraft'
+import type { WorkoutPdfDay } from '@/lib/workoutPdfExport'
 import { workoutDateKey } from '@/lib/workoutTime'
 const WorkoutRunner = dynamic(() => import('./WorkoutRunner'), { ssr: false })
+const ShareWorkoutModal = dynamic(() => import('./ShareWorkoutModal'), { ssr: false })
 
 import { logoutAndRedirect } from '@/lib/logout'
 
@@ -217,6 +219,40 @@ function getMuscleGroupLabel(group: ExerciseMuscleGroup, locale: 'pt-BR' | 'en')
   const option = MUSCLE_GROUP_OPTIONS.find((item) => item.value === group)
   if (!option) return group
   return locale === 'pt-BR' ? option.labelPt : option.labelEn
+}
+
+const PDF_MUSCLE_GROUP_PT: Record<ExerciseMuscleGroup, string> = {
+  CHEST: 'Peito',
+  BACK: 'Costas',
+  LEGS: 'Pernas',
+  SHOULDERS: 'Ombros',
+  BICEPS: 'Bíceps',
+  TRICEPS: 'Tríceps',
+  ABS: 'Abdômen',
+  GLUTES: 'Glúteos',
+  CARDIO: 'Cardio',
+  FULL_BODY: 'Corpo inteiro',
+  OTHER: 'Outros',
+}
+
+function getMuscleGroupPdfLabel(group: ExerciseMuscleGroup, locale: 'pt-BR' | 'en'): string {
+  if (locale === 'pt-BR') return PDF_MUSCLE_GROUP_PT[group] ?? getMuscleGroupLabel(group, locale)
+  return getMuscleGroupLabel(group, locale)
+}
+
+function formatTargetWeightForPdf(raw: string | null, locale: 'pt-BR' | 'en'): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (/[a-zA-Z]/.test(trimmed)) return trimmed
+  const num = Number(trimmed.replace(',', '.'))
+  if (!Number.isFinite(num) || num <= 0) return null
+  const formatted = Number.isInteger(num)
+    ? String(num)
+    : locale === 'pt-BR'
+      ? num.toFixed(2).replace(/\.?0+$/, '').replace('.', ',')
+      : num.toFixed(2).replace(/\.?0+$/, '')
+  return `${formatted} kg`
 }
 
 function parseOptionalWeightInput(input: string): number | null {
@@ -1473,6 +1509,38 @@ export default function WorkoutClient({
     }
   }
 
+  const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [shareInitialDayId, setShareInitialDayId] = useState<string | null>(null)
+
+  const sharePdfDays = useMemo<WorkoutPdfDay[]>(() => {
+    return sortWorkoutDays(days).map((day) => {
+      const exercises = sortWorkoutDayExercises(dayExercisesByDay[day.id] ?? []).map((item) => ({
+        name: getExerciseDisplayName(item.exercise, locale),
+        muscleGroup: getMuscleGroupPdfLabel(item.exercise.muscleGroup, locale),
+        equipment: item.exercise.equipment,
+        sets: item.sets,
+        reps: item.reps,
+        targetWeight: formatTargetWeightForPdf(item.targetWeight, locale),
+        notes: item.notes,
+      }))
+      return {
+        id: day.id,
+        name: day.name,
+        weekDay: day.weekDay,
+        exercises,
+      }
+    })
+  }, [days, dayExercisesByDay, locale])
+
+  const openShareWorkoutModal = useCallback((dayId: string | null = null) => {
+    setShareInitialDayId(dayId)
+    setShareModalOpen(true)
+  }, [])
+
+  const closeShareWorkoutModal = useCallback(() => {
+    setShareModalOpen(false)
+  }, [])
+
   const openWorkoutExecutionModal = (day: WorkoutDayDTO) => {
     const exercises = sortWorkoutDayExercises(dayExercisesByDay[day.id] ?? [])
     if (!exercises.length) { setWorkoutExecutionError('Adicione exercícios antes de iniciar.'); return }
@@ -1567,6 +1635,15 @@ export default function WorkoutClient({
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                   <button
                     type="button"
+                    onClick={() => openShareWorkoutModal(null)}
+                    disabled={days.length === 0}
+                    className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  >
+                    <Lucide.Share2 className="mr-1.5 h-4 w-4" />
+                    {locale === 'pt-BR' ? 'Compartilhar treino' : 'Share workout'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={openDeletePlanModal}
                     className="inline-flex w-full items-center justify-center rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition-all hover:bg-red-100 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30 sm:w-auto"
                   >
@@ -1605,26 +1682,39 @@ export default function WorkoutClient({
                     <p className="mt-2 text-sm font-medium text-surface-600 dark:text-surface-300 bg-surface-200/50 dark:bg-surface-800/50 inline-block px-3 py-1 rounded-full">{todayDateLabel}</p>
                   </div>
 
-                  {todayWorkout ? (
-                    <button
-                      type="button"
-                      onClick={() => openWorkoutExecutionModal(todayWorkout)}
-                      disabled={todayWorkoutExercises.length === 0}
-                      className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto h-12 sm:h-auto text-[15px] font-bold shadow-md shadow-brand-500/20"
-                    >
-                      <Lucide.Play className="mr-2 h-5 w-5 fill-current" />
-                      {locale === 'pt-BR' ? 'Iniciar treino' : 'Start workout'}
-                    </button>
-                  ) : days.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={openChooseTodayWorkoutModal}
-                      className="btn-secondary w-full sm:w-auto h-12 sm:h-auto text-[15px] font-medium border-2 border-surface-300 dark:border-surface-600"
-                    >
-                      <Lucide.CalendarCheck2 className="mr-2 h-5 w-5" />
-                      {locale === 'pt-BR' ? 'Escolher treino de hoje' : 'Choose today\'s workout'}
-                    </button>
-                  ) : null}
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                    {todayWorkout ? (
+                      <button
+                        type="button"
+                        onClick={() => openWorkoutExecutionModal(todayWorkout)}
+                        disabled={todayWorkoutExercises.length === 0}
+                        className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto h-12 sm:h-auto text-[15px] font-bold shadow-md shadow-brand-500/20"
+                      >
+                        <Lucide.Play className="mr-2 h-5 w-5 fill-current" />
+                        {locale === 'pt-BR' ? 'Iniciar treino' : 'Start workout'}
+                      </button>
+                    ) : days.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={openChooseTodayWorkoutModal}
+                        className="btn-secondary w-full sm:w-auto h-12 sm:h-auto text-[15px] font-medium border-2 border-surface-300 dark:border-surface-600"
+                      >
+                        <Lucide.CalendarCheck2 className="mr-2 h-5 w-5" />
+                        {locale === 'pt-BR' ? 'Escolher treino de hoje' : 'Choose today\'s workout'}
+                      </button>
+                    ) : null}
+
+                    {days.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openShareWorkoutModal(null)}
+                        className="btn-secondary w-full sm:w-auto h-11 sm:h-auto text-sm font-semibold"
+                      >
+                        <Lucide.Share2 className="mr-1.5 h-4 w-4" />
+                        {locale === 'pt-BR' ? 'Compartilhar treino' : 'Share workout'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {todayWorkout ? (
@@ -2031,6 +2121,16 @@ export default function WorkoutClient({
                               title={locale === 'pt-BR' ? 'Mover para baixo' : 'Move down'}
                             >
                               <Lucide.ArrowDown className="mx-auto h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openShareWorkoutModal(day.id)}
+                              className="h-9 w-9 rounded-lg text-surface-400 transition-colors hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-900/20 dark:hover:text-brand-400"
+                              title={locale === 'pt-BR' ? 'Compartilhar este treino em PDF' : 'Share this workout PDF'}
+                              aria-label={locale === 'pt-BR' ? `Compartilhar ${day.name} em PDF` : `Share ${day.name} PDF`}
+                            >
+                              <Lucide.Share2 className="mx-auto h-4 w-4" />
                             </button>
 
                             <button
@@ -3181,6 +3281,18 @@ export default function WorkoutClient({
             </div>
           </div>
         </div>
+      )}
+      {plan && shareModalOpen && (
+        <ShareWorkoutModal
+          open={shareModalOpen}
+          onClose={closeShareWorkoutModal}
+          planName={plan.name}
+          userName={session.name}
+          days={sharePdfDays}
+          initialSelectedDayId={shareInitialDayId}
+          updatedAt={plan.updatedAt}
+          locale={locale}
+        />
       )}
     </div>
   )
