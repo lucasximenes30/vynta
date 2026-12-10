@@ -14,6 +14,13 @@ export interface RegisterInput {
   password: string
   document?: string
   planTier?: 'vip' | 'pro' | 'trial' | 'pro_yearly'
+  metaFbp?: string | null
+  metaFbc?: string | null
+  signupIp?: string | null
+  signupUserAgent?: string | null
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
 }
 
 export interface LoginInput {
@@ -63,6 +70,13 @@ export async function registerUser(input: RegisterInput) {
         canUseNotes,
         canUseGoals,
         subscriptionExpiresAt,
+        metaFbp: input.metaFbp || null,
+        metaFbc: input.metaFbc || null,
+        signupIp: input.signupIp || null,
+        signupUserAgent: input.signupUserAgent || null,
+        utmSource: input.utmSource || null,
+        utmMedium: input.utmMedium || null,
+        utmCampaign: input.utmCampaign || null,
       },
     })
 

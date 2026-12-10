@@ -148,17 +148,23 @@ export async function POST(req: Request) {
 
         if (!isDevEvent) {
           try {
-            const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? undefined
-            const userAgent = req.headers.get('user-agent') ?? undefined
-
+            // Always use the customer's stored browser attribution (captured at signup/checkout),
+            // never the AbacatePay webhook server's IP/User-Agent.
             await FacebookService.sendEvent('Purchase', {
               email: activatedUser.email,
+              name: activatedUser.name,
+              phone: activatedUser.phone ?? undefined,
               externalId: userId,
               value: amountCents / 100,
               currency: 'BRL',
+              contentName: tier,
+              contentIds: [tier],
+              contentType: 'product',
               eventId: `purchase_${chargeId}`,
-              clientIpAddress: ip,
-              clientUserAgent: userAgent,
+              clientIpAddress: activatedUser.signupIp ?? undefined,
+              clientUserAgent: activatedUser.signupUserAgent ?? undefined,
+              fbp: activatedUser.metaFbp ?? undefined,
+              fbc: activatedUser.metaFbc ?? undefined,
             }, 'https://www.vynta.digital/payment/return')
           } catch (e) {
             console.error('[AbacatePay Webhook] Meta CAPI Purchase error:', e)
@@ -235,17 +241,23 @@ export async function POST(req: Request) {
           }
 
           try {
-            const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? undefined
-            const userAgent = req.headers.get('user-agent') ?? undefined
-
+            // Always use the customer's stored browser attribution (captured at signup/checkout),
+            // never the AbacatePay webhook server's IP/User-Agent.
             await FacebookService.sendEvent('Purchase', {
               email: activatedUser.email,
+              name: activatedUser.name,
+              phone: activatedUser.phone ?? undefined,
               externalId: userId,
               value: amountCents / 100,
               currency: 'BRL',
+              contentName: tier,
+              contentIds: [tier],
+              contentType: 'product',
               eventId: `purchase_${checkoutId}`,
-              clientIpAddress: ip,
-              clientUserAgent: userAgent,
+              clientIpAddress: activatedUser.signupIp ?? undefined,
+              clientUserAgent: activatedUser.signupUserAgent ?? undefined,
+              fbp: activatedUser.metaFbp ?? undefined,
+              fbc: activatedUser.metaFbc ?? undefined,
             }, 'https://www.vynta.digital/payment/return')
           } catch (e) {
             console.error('[AbacatePay Webhook] Meta CAPI Purchase error:', e)

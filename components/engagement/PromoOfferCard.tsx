@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
+import { event as fbEvent } from '@/components/FacebookPixel'
 import { trackFunnelEvent, getOrCreateSessionId } from '@/lib/funnel'
 import { gtmEvent } from '@/lib/gtm'
 import { PLANS, PROMO_FIRST_MONTH, formatBRL } from '@/lib/plans'
@@ -18,6 +19,12 @@ export async function startPromoCheckout(source: string): Promise<string> {
     })
     const data = await res.json()
     if (data.redirectUrl) {
+      fbEvent(
+        'InitiateCheckout',
+        { value: PROMO_FIRST_MONTH.priceCents / 100, currency: 'BRL', content_name: 'promo', content_ids: ['promo'], content_type: 'product' },
+        data.eventId,
+      )
+      await new Promise((r) => setTimeout(r, 150))
       window.location.href = data.redirectUrl
       return ''
     }

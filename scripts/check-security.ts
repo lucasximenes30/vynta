@@ -163,6 +163,42 @@ async function main() {
   assert.equal((await webhook.POST(webhookRequest(cancellation, process.env.ABACATEPAY_WEBHOOK_SECRET, createHmac('sha256', ABACATEPAY_PUBLIC_KEY).update(cancellation).digest('base64')))).status, 200)
   assert.equal(webhookCalls[2], 'cancel:subs_fixture')
   delete (globalThis as any).__webhookCalls
+
+  const capiEvents: Array<{ name: string; data: any }> = []
+  ;(globalThis as any).__capiEvents = capiEvents
+  const webhookCapi = await isolated('app/api/webhooks/abacatepay/route.ts', {
+    '@/lib/prisma': 'export const prisma = { funnelEvent: { findFirst: async () => null, create: async () => ({}) } }',
+    '@/services/subscription.service': 'export const activateRecurringSubscription = async () => ({ id: "alice", email: "alice@vynta.test", name: "Alice Silva", phone: "85999990000", metaFbp: "fb.1.111.222", metaFbc: "fb.1.111.click", signupIp: "200.10.20.30", signupUserAgent: "Mozilla/5.0 iPhone" }); export const cancelRecurringSubscription = async () => {}',
+    '@/services/abacatepay.service': 'export const findSubscriptionByCheckout = async () => null',
+    '@/services/facebook.service': 'export const FacebookService = { sendEvent: async (name, data) => { globalThis.__capiEvents.push({ name, data }) } }',
+    '@/services/push.service': 'export const notifyAdminsApprovedSale = async () => {}',
+  })
+  const realPurchase = JSON.stringify({ id: 'log_real', event: 'subscription.completed', apiVersion: 2, devMode: false, data: { subscription: { id: 'subs_real', status: 'ACTIVE', amount: 2490, frequency: 'MONTHLY' }, checkout: { id: 'bill_real', metadata: { userId: 'alice', tier: 'pro' } }, payment: { id: 'char_real', amount: 2490 } } })
+  const realPurchaseReq = new Request(`https://www.vynta.digital/api/webhooks/abacatepay?webhookSecret=${process.env.ABACATEPAY_WEBHOOK_SECRET}`, {
+    method: 'POST',
+    body: realPurchase,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Webhook-Signature': createHmac('sha256', ABACATEPAY_PUBLIC_KEY).update(realPurchase).digest('base64'),
+      'x-forwarded-for': '198.51.100.99',
+      'user-agent': 'AbacatePay-Webhook/2.0',
+    },
+  })
+  const originalAbacateKey = process.env.ABACATEPAY_API_KEY
+  delete process.env.ABACATEPAY_API_KEY
+  try {
+    assert.equal((await webhookCapi.POST(realPurchaseReq)).status, 200)
+    assert.equal(capiEvents.length, 1)
+    assert.equal(capiEvents[0].name, 'Purchase')
+    assert.equal(capiEvents[0].data.clientIpAddress, '200.10.20.30', 'Purchase CAPI must use stored user IP, never AbacatePay server IP')
+    assert.equal(capiEvents[0].data.clientUserAgent, 'Mozilla/5.0 iPhone', 'Purchase CAPI must use stored user UA, never AbacatePay server UA')
+    assert.equal(capiEvents[0].data.fbp, 'fb.1.111.222')
+    assert.equal(capiEvents[0].data.fbc, 'fb.1.111.click')
+  } finally {
+    if (originalAbacateKey === undefined) delete process.env.ABACATEPAY_API_KEY
+    else process.env.ABACATEPAY_API_KEY = originalAbacateKey
+    delete (globalThis as any).__capiEvents
+  }
   const validTransaction = { title: 'Teste', amount: 10, type: 'EXPENSE' as const, category: 'Food', date: '2026-11-10', cardId: '12345678-1234-4234-8234-123456789012' }
   assert(transactionInputSchema.safeParse(validTransaction).success)
   for (const invalid of [{ totalInstallments: 1000000000 }, { date: '9999-01-01' }, { date: '2026-02-30' }, { amount: Infinity }]) assert(!transactionInputSchema.safeParse({ ...validTransaction, ...invalid }).success)

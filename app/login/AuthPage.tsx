@@ -7,6 +7,7 @@ import { Check, Eye, EyeOff, Loader2 } from 'lucide-react'
 import BrandLogo from '@/components/BrandLogo'
 import { event as fbEvent } from '@/components/FacebookPixel'
 import { trackFunnelEvent } from '@/lib/funnel'
+import { getUtmMetadata } from '@/lib/utm'
 import { gtmEvent } from '@/lib/gtm'
 import { TRIAL_DAYS, isBillingTier } from '@/lib/plans'
 import { detachPushFromAccount } from '@/lib/push'
@@ -53,10 +54,15 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     setLoading(true)
 
     try {
+      const attribution = isRegister ? getUtmMetadata() : undefined
       const res = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isRegister ? { name, email, password, planTier: 'trial' } : { email, password }),
+        body: JSON.stringify(
+          isRegister
+            ? { name, email, password, planTier: 'trial', ...(attribution ? { attribution } : {}) }
+            : { email, password },
+        ),
       })
       const data = await res.json()
 
@@ -68,7 +74,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
       if (isRegister) {
         trackFunnelEvent('signup_completed', intendedPlan ? { planTier: intendedPlan } : undefined)
-        fbEvent('CompleteRegistration', {}, data.eventId)
+        fbEvent('CompleteRegistration', { currency: 'BRL', value: 0, content_name: 'Trial 7 dias' }, data.eventId)
         gtmEvent('sign_up', intendedPlan ? { plan_tier: intendedPlan } : undefined)
       }
 

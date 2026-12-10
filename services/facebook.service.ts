@@ -3,6 +3,8 @@ import * as bizSdk from 'facebook-nodejs-business-sdk';
 export interface FacebookEventData {
   email?: string;
   phone?: string;
+  name?: string;
+  country?: string;
   externalId?: string;
   clientIpAddress?: string;
   clientUserAgent?: string;
@@ -10,6 +12,9 @@ export interface FacebookEventData {
   fbc?: string;
   currency?: string;
   value?: number;
+  contentName?: string;
+  contentIds?: string[];
+  contentType?: string;
   eventId?: string;
 }
 
@@ -52,8 +57,23 @@ export class FacebookService {
       userData.setEmails([eventData.email.trim().toLowerCase()]);
     }
     if (eventData.phone) {
-      userData.setPhones([eventData.phone.replace(/\D/g, '')]);
+      const digits = eventData.phone.replace(/\D/g, '');
+      if (digits) {
+        userData.setPhones([digits.length <= 11 ? `55${digits}` : digits]);
+      }
     }
+    if (eventData.name) {
+      const parts = eventData.name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (parts[0]) userData.setFirstNames([parts[0]]);
+      if (parts.length > 1) userData.setLastNames([parts.slice(1).join(' ')]);
+    }
+    userData.setCountries([(eventData.country || 'br').trim().toLowerCase()]);
     if (eventData.externalId) {
       userData.setExternalIds([String(eventData.externalId)]);
     }
@@ -95,10 +115,26 @@ export class FacebookService {
       serverEvent.setEventId(eventData.eventId);
     }
 
-    if (typeof eventData.value === 'number') {
-      const customData = new CustomData()
-        .setCurrency(eventData.currency || 'BRL')
-        .setValue(eventData.value);
+    if (
+      typeof eventData.value === 'number' ||
+      eventData.contentName ||
+      eventData.contentIds?.length ||
+      eventData.contentType
+    ) {
+      const customData = new CustomData();
+      if (typeof eventData.value === 'number') {
+        customData.setCurrency(eventData.currency || 'BRL');
+        customData.setValue(eventData.value);
+      }
+      if (eventData.contentName) {
+        customData.setContentName(eventData.contentName);
+      }
+      if (eventData.contentIds?.length) {
+        customData.setContentIds(eventData.contentIds);
+      }
+      if (eventData.contentType) {
+        customData.setContentType(eventData.contentType);
+      }
       serverEvent.setCustomData(customData);
     }
 

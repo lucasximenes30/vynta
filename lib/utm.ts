@@ -1,5 +1,5 @@
 const UTM_STORAGE_KEY = 'vynta_utm'
-const UTM_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const
+const UTM_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid'] as const
 
 export type UtmParams = Partial<Record<(typeof UTM_PARAMS)[number], string>>
 

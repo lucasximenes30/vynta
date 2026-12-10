@@ -52,6 +52,15 @@ model User {
   lastSeenAt            DateTime?
   /// Unsubscribed from marketing/remarketing e-mails (transactional e-mails still go out).
   emailOptOut           Boolean                @default(false)
+  /// Real-browser acquisition attribution captured at signup/checkout for Meta CAPI matching.
+  /// Never overwritten with server-to-server webhook headers.
+  metaFbp               String?
+  metaFbc               String?
+  signupIp              String?
+  signupUserAgent       String?
+  utmSource             String?
+  utmMedium             String?
+  utmCampaign           String?
 
   cards                 Card[]
   bankAccounts          BankAccount[]

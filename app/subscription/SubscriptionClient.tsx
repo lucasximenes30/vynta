@@ -33,7 +33,6 @@ export default function SubscriptionClient({ session, promoEligible, onPromoMont
 
   const handleUpgrade = async (tier: BillingTier) => {
     trackFunnelEvent('checkout_started', { planTier: tier })
-    fbEvent('InitiateCheckout', { value: PLANS[tier].priceCents / 100, currency: 'BRL', content_name: tier })
     gtmEvent('begin_checkout', { value: PLANS[tier].priceCents / 100, currency: 'BRL', plan_tier: tier })
     setLoading(true)
     setError('')
@@ -56,6 +55,12 @@ export default function SubscriptionClient({ session, promoEligible, onPromoMont
       }
 
       if (data.redirectUrl) {
+        fbEvent(
+          'InitiateCheckout',
+          { value: PLANS[tier].priceCents / 100, currency: 'BRL', content_name: tier, content_ids: [tier], content_type: 'product' },
+          data.eventId,
+        )
+        await new Promise((r) => setTimeout(r, 150))
         window.location.href = data.redirectUrl
       } else {
         setError('Método de pagamento indisponível no momento.')

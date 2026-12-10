@@ -35,7 +35,6 @@ export default function UnlockClient({ session, state, feature, promoEligible }:
   const handleUnlock = async (tier: BillingTier) => {
     trackFunnelEvent('checkout_started', { planTier: tier, source: 'unlock' })
     trackFunnelEvent('payment_attempted', { planTier: tier, source: 'unlock' })
-    fbEvent('InitiateCheckout', { value: PLANS[tier].priceCents / 100, currency: 'BRL', content_name: tier })
     gtmEvent('begin_checkout', { value: PLANS[tier].priceCents / 100, currency: 'BRL', plan_tier: tier })
     setLoading(true)
     setError('')
@@ -54,6 +53,12 @@ export default function UnlockClient({ session, state, feature, promoEligible }:
       }
 
       if (data.redirectUrl) {
+        fbEvent(
+          'InitiateCheckout',
+          { value: PLANS[tier].priceCents / 100, currency: 'BRL', content_name: tier, content_ids: [tier], content_type: 'product' },
+          data.eventId,
+        )
+        await new Promise((r) => setTimeout(r, 150))
         window.location.href = data.redirectUrl
       } else {
         setError('Método de pagamento indisponível no momento.')

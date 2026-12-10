@@ -14,6 +14,12 @@ const registerSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters').max(128, 'Senha muito longa'),
   document: z.string().min(11, 'CPF inválido').max(14).optional(),
   planTier: z.enum(['vip', 'pro', 'trial', 'pro_yearly']).optional(),
+  attribution: z.object({
+    utm_source: z.string().max(200).optional(),
+    utm_medium: z.string().max(200).optional(),
+    utm_campaign: z.string().max(200).optional(),
+    fbclid: z.string().max(200).optional(),
+  }).optional(),
 })
 
 export async function POST(request: NextRequest) {
@@ -23,17 +29,33 @@ export async function POST(request: NextRequest) {
     if (limited) return limited
 
     const body = await request.json()
-    const { name, email, password, document } = registerSchema.parse(body)
+    const { name, email, password, document, attribution } = registerSchema.parse(body)
+
+    const capiIp = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+      ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      ?? request.headers.get('x-real-ip')?.trim()
+      ?? undefined
+    const userAgent = request.headers.get('user-agent')?.slice(0, 512) ?? undefined
+    const fbp = request.cookies.get('_fbp')?.value?.slice(0, 255) || undefined
+    const cookieFbc = request.cookies.get('_fbc')?.value?.slice(0, 255) || undefined
+    const fbc = cookieFbc || (attribution?.fbclid ? `fb.1.${Date.now()}.${attribution.fbclid}`.slice(0, 255) : undefined)
 
     // Every new account starts on the free trial; plan choice/payment happens inside the app.
-    const result = await registerUser({ name, email, password, document, planTier: 'trial' })
+    const result = await registerUser({
+      name,
+      email,
+      password,
+      document,
+      planTier: 'trial',
+      metaFbp: fbp,
+      metaFbc: fbc,
+      signupIp: capiIp,
+      signupUserAgent: userAgent,
+      utmSource: attribution?.utm_source,
+      utmMedium: attribution?.utm_medium,
+      utmCampaign: attribution?.utm_campaign,
+    })
     const eventId = `reg_${result.user.id}`
-
-    // Dispara o evento de CompleteRegistration no CAPI após a resposta (não bloqueia o fluxo)
-    const capiIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip') ?? undefined
-    const userAgent = request.headers.get('user-agent') ?? undefined
-    const fbp = request.cookies.get('_fbp')?.value
-    const fbc = request.cookies.get('_fbc')?.value
 
     after(async () => {
       await Promise.all([
@@ -54,7 +76,11 @@ export async function POST(request: NextRequest) {
       try {
         await FacebookService.sendEvent('CompleteRegistration', {
           email: result.user.email,
+          name: result.user.name,
           externalId: result.user.id,
+          currency: 'BRL',
+          value: 0,
+          contentName: 'Trial 7 dias',
           eventId,
           clientIpAddress: capiIp,
           clientUserAgent: userAgent,

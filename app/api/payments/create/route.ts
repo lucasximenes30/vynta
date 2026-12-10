@@ -5,6 +5,7 @@ import { createPromoCheckout, createSubscriptionCheckout } from '@/services/abac
 import { getPromoEligibility } from '@/services/subscription.service'
 import { normalizeTier, PLANS, PROMO_FIRST_MONTH } from '@/lib/plans'
 import { notifyAdminsPendingSale } from '@/services/push.service'
+import { FacebookService } from '@/services/facebook.service'
 import { enforceRateLimits } from '@/lib/rateLimit'
 
 export async function POST(req: NextRequest) {
@@ -21,7 +22,17 @@ export async function POST(req: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
-      select: { id: true, email: true, name: true, billingCustomerId: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        phone: true,
+        billingCustomerId: true,
+        metaFbp: true,
+        metaFbc: true,
+        signupIp: true,
+        signupUserAgent: true,
+      },
     })
 
     if (!user) {
@@ -50,26 +61,74 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Esta oferta não está mais disponível para a sua conta.' }, { status: 400 })
     }
 
+    // Refresh real-browser attribution from the user's checkout request so the subsequent
+    // AbacatePay webhook always has the user's true IP, UA, fbp and fbc for Purchase CAPI.
+    const checkoutIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+      ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      ?? req.headers.get('x-real-ip')?.trim()
+      ?? undefined
+    const checkoutUa = req.headers.get('user-agent')?.slice(0, 512) ?? undefined
+    const checkoutFbp = req.cookies.get('_fbp')?.value?.slice(0, 255) || undefined
+    const checkoutFbc = req.cookies.get('_fbc')?.value?.slice(0, 255) || undefined
+
+    const effectiveIp = checkoutIp || user.signupIp || undefined
+    const effectiveUa = checkoutUa || user.signupUserAgent || undefined
+    const effectiveFbp = checkoutFbp || user.metaFbp || undefined
+    const effectiveFbc = checkoutFbc || user.metaFbc || undefined
+
+    const attributionUpdate: Record<string, string> = {}
+    if (checkoutIp && checkoutIp !== user.signupIp) attributionUpdate.signupIp = checkoutIp
+    if (checkoutUa && checkoutUa !== user.signupUserAgent) attributionUpdate.signupUserAgent = checkoutUa
+    if (checkoutFbp && checkoutFbp !== user.metaFbp) attributionUpdate.metaFbp = checkoutFbp
+    if (checkoutFbc && checkoutFbc !== user.metaFbc) attributionUpdate.metaFbc = checkoutFbc
+
     console.log(`[Payments/Create] Creating ${isPromo ? 'promo' : 'subscription'} checkout for ${user.email} (tier: ${tier})...`)
 
-    const checkout = isPromo
-      ? await createPromoCheckout({ userId: user.id, appUrl, sessionId })
-      : await createSubscriptionCheckout({ userId: user.id, tier, appUrl, sessionId })
+    const [checkout] = await Promise.all([
+      isPromo
+        ? createPromoCheckout({ userId: user.id, appUrl, sessionId })
+        : createSubscriptionCheckout({ userId: user.id, tier, appUrl, sessionId }),
+      Object.keys(attributionUpdate).length > 0
+        ? prisma.user.update({ where: { id: user.id }, data: attributionUpdate }).catch(() => {})
+        : Promise.resolve(),
+    ])
+
+    const amountCents = isPromo ? PROMO_FIRST_MONTH.priceCents : PLANS[tier].priceCents
+    const contentName = isPromo ? 'promo' : tier
+    const eventId = `ic_${checkout.id}`
 
     console.log('[Payments/Create] ✓ Subscription checkout created:', checkout.id)
 
     after(async () => {
-      try {
-        await notifyAdminsPendingSale({
+      await Promise.all([
+        notifyAdminsPendingSale({
           checkoutId: checkout.id,
           name: user.name,
           email: user.email,
           tier,
-          amountCents: isPromo ? PROMO_FIRST_MONTH.priceCents : PLANS[tier].priceCents,
-        })
-      } catch (e) {
-        console.error('[Payments/Create] Falha ao enviar push admin:', e)
-      }
+          amountCents,
+        }).catch((e) => {
+          console.error('[Payments/Create] Falha ao enviar push admin:', e)
+        }),
+        FacebookService.sendEvent('InitiateCheckout', {
+          email: user.email,
+          name: user.name,
+          phone: user.phone ?? undefined,
+          externalId: user.id,
+          value: amountCents / 100,
+          currency: 'BRL',
+          contentName,
+          contentIds: [contentName],
+          contentType: 'product',
+          eventId,
+          clientIpAddress: effectiveIp,
+          clientUserAgent: effectiveUa,
+          fbp: effectiveFbp,
+          fbc: effectiveFbc,
+        }, req.headers.get('referer') || 'https://www.vynta.digital/subscription').catch((e) => {
+          console.error('[Payments/Create] Falha ao enviar InitiateCheckout pro Meta CAPI:', e)
+        }),
+      ])
     })
 
     return NextResponse.json({
@@ -78,6 +137,7 @@ export async function POST(req: NextRequest) {
       status: 'pending',
       redirectUrl: checkout.url,
       checkoutId: checkout.id,
+      eventId,
     }, { status: 200 })
   } catch (err: any) {
     console.error('[Payments/Create] Error creating checkout:', err)
