@@ -132,9 +132,15 @@ export async function disablePush(): Promise<PushState> {
 }
 
 /**
- * Called on the login/register screens: unlinks this device from whatever account used it,
- * so a logged-out phone stops getting someone's reminders. The next app load re-links it.
+ * Called on the login/register screens. It does NOT unlink the device: a session that merely
+ * expired must keep receiving reminders. It only drops the sync throttle so that, if a (possibly
+ * different) account logs in, the next app load immediately re-binds this device to it.
  */
+export function forgetPushSync() {
+  if (typeof window !== 'undefined') localStorage.removeItem(SYNC_KEY)
+}
+
+/** Explicit sign-out: unlink this device from the account so it stops receiving its reminders. */
 export async function detachPushFromAccount() {
   if (getPushSupport() !== 'supported') return
   localStorage.removeItem(SYNC_KEY)

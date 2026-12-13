@@ -10,7 +10,7 @@ import { trackFunnelEvent } from '@/lib/funnel'
 import { getUtmMetadata } from '@/lib/utm'
 import { gtmEvent } from '@/lib/gtm'
 import { TRIAL_DAYS, isBillingTier } from '@/lib/plans'
-import { detachPushFromAccount } from '@/lib/push'
+import { forgetPushSync } from '@/lib/push'
 import { clearLocalTour } from '@/lib/tour'
 
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -29,7 +29,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const isRegister = mode === 'register'
 
   useEffect(() => {
-    detachPushFromAccount().catch(() => {})
+    forgetPushSync()
     clearLocalTour()
     // No router.prefetch('/dashboard') here: prefetching while logged out caches the middleware's
     // redirect to /login, and the post-login navigation would reuse it and hang on this screen.
