@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { getReportSnapshot } from '@/services/transaction.service'
 import { generateAIInsights } from '@/services/insights.service'
 import { enforceRateLimits } from '@/lib/rateLimit'
@@ -15,6 +16,8 @@ const inputSchema = z.object({
 export async function POST(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, null)
+  if (denied) return denied
   const limited = await enforceRateLimits([
     { key: `insights:minute:${session.userId}`, limit: 8, windowSec: 60 },
     { key: `insights:day:${session.userId}`, limit: 80, windowSec: 86400 },

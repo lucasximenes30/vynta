@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -8,6 +9,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'goals')
+    if (denied) return denied
 
     const { id } = await params
     const data = await req.json()
@@ -45,6 +48,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'goals')
+    if (denied) return denied
 
     const { id } = await params
     

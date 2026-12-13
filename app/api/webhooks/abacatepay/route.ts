@@ -3,10 +3,30 @@ import { prisma } from '@/lib/prisma'
 import { activateRecurringSubscription, cancelRecurringSubscription } from '@/services/subscription.service'
 import { findSubscriptionByCheckout } from '@/services/abacatepay.service'
 import { FacebookService } from '@/services/facebook.service'
-import { notifyAdminsApprovedSale } from '@/services/push.service'
+import { notifyAdminsApprovedSale, sendPushToAdmins } from '@/services/push.service'
 import { tierFromCycle, tierFromAmount, normalizeTier, type BillingTier } from '@/lib/plans'
 import { authenticAbacateWebhook } from '@/lib/abacateWebhook'
 import { readBoundedText } from '@/lib/boundedBody'
+
+/** Returns the id only when that account still exists (checkout metadata can outlive a deleted account). */
+async function existingUserId(id: string | null | undefined): Promise<string | null> {
+  if (!id) return null
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true } })
+  return user?.id ?? null
+}
+
+/**
+ * A paid charge that cannot be tied to an existing account. Acknowledged with 200 (a retry would fail
+ * the same way) but logged and pushed to admins so the payment can be reconciled by hand.
+ */
+async function reportOrphanPayment(kind: string, reference: string, email?: string | null) {
+  console.error(`[AbacatePay Webhook] ORPHAN PAYMENT (${kind} ${reference}): no existing account${email ? ` for ${email}` : ''}. Reconcile manually.`)
+  await sendPushToAdmins({
+    title: 'Pagamento sem conta no Vynta',
+    body: `${kind} ${reference}${email ? ` (${email})` : ''}: confira na AbacatePay e libere o acesso manualmente.`,
+    url: '/admin/payments',
+  }).catch(() => {})
+}
 
 export async function POST(req: Request) {
   let rawBody: string
@@ -45,10 +65,10 @@ export async function POST(req: Request) {
 
       // Strategy 1: Check checkout metadata or externalId
       if (checkout?.metadata?.userId) {
-        userId = String(checkout.metadata.userId)
+        userId = await existingUserId(String(checkout.metadata.userId))
       } else if (checkout?.externalId) {
         const parts = String(checkout.externalId).split('_')
-        if (parts[0] && parts[0] !== 'none') userId = parts[0]
+        if (parts[0] && parts[0] !== 'none') userId = await existingUserId(parts[0])
         if (parts[2] && parts[2] !== 'none') sessionId = parts[2]
       }
 
@@ -58,7 +78,7 @@ export async function POST(req: Request) {
           where: { providerTransactionId: checkoutId },
           select: { userId: true },
         })
-        if (pendingTx) userId = pendingTx.userId
+        if (pendingTx) userId = await existingUserId(pendingTx.userId)
       }
 
       // Strategy 3: Find user by billingCustomerId
@@ -89,7 +109,7 @@ export async function POST(req: Request) {
       }
 
       if (!userId) {
-        console.error(`[AbacatePay Webhook] Could not associate user for subscription ${subscriptionId}`)
+        await reportOrphanPayment('Assinatura', subscriptionId, customer?.email ? String(customer.email) : null)
         return NextResponse.json({ ok: true, message: 'User not found for subscription' })
       }
 
@@ -193,7 +213,9 @@ export async function POST(req: Request) {
       const amountCents = Number(checkout?.amount || payment?.amount || 0)
       const rawExternalId = checkout?.externalId || ''
       const parts = String(rawExternalId).split('_')
-      let userId: string | null = (checkout?.metadata?.userId ? String(checkout.metadata.userId) : null) || (parts[0] && parts[0] !== 'none' ? parts[0] : null)
+      let userId: string | null = await existingUserId(
+        (checkout?.metadata?.userId ? String(checkout.metadata.userId) : null) || (parts[0] && parts[0] !== 'none' ? parts[0] : null),
+      )
       const sessionId = parts[2] && parts[2] !== 'none' ? parts[2] : null
 
       if (!userId && checkoutId) {
@@ -201,7 +223,11 @@ export async function POST(req: Request) {
           where: { providerTransactionId: checkoutId },
           select: { userId: true },
         })
-        if (pendingTx) userId = pendingTx.userId
+        if (pendingTx) userId = await existingUserId(pendingTx.userId)
+      }
+
+      if (checkoutId && !userId) {
+        await reportOrphanPayment('Checkout', checkoutId, customer?.email ? String(customer.email) : null)
       }
 
       if (checkoutId && userId) {

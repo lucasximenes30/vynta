@@ -1,16 +1,21 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { getSalaryConfig, setSalaryConfig, clearSalaryConfig } from '@/services/salary.service'
 
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
   return NextResponse.json({ payments: await getSalaryConfig(session.userId) })
 }
 
 export async function POST(request: Request) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   let body: { payments?: { amount?: unknown; day?: unknown; payDayType?: unknown }[] }
   try {
@@ -37,6 +42,8 @@ export async function POST(request: Request) {
 export async function DELETE() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
   await clearSalaryConfig(session.userId)
   return NextResponse.json({ success: true })
 }

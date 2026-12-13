@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 import { IcalSyncError, syncUserCalendarFeed } from '@/services/calendarSync.service'
 import { enforceRateLimits } from '@/lib/rateLimit'
@@ -10,6 +11,8 @@ const putSchema = z.object({ url: z.string().trim().url().max(2000) })
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'agenda')
+  if (denied) return denied
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
@@ -30,6 +33,8 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'agenda')
+  if (denied) return denied
   const limited = await enforceRateLimits([{ key: `calendar-sync:${session.userId}`, limit: 6, windowSec: 600 }])
   if (limited) return limited
 
@@ -53,6 +58,8 @@ export async function PUT(request: NextRequest) {
 export async function POST() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'agenda')
+  if (denied) return denied
   const limited = await enforceRateLimits([{ key: `calendar-sync:${session.userId}`, limit: 6, windowSec: 600 }])
   if (limited) return limited
 
@@ -73,6 +80,8 @@ export async function POST() {
 export async function DELETE() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'agenda')
+  if (denied) return denied
 
   await prisma.$transaction([
     prisma.calendarEvent.deleteMany({ where: { userId: session.userId, source: 'ical' } }),

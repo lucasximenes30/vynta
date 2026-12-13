@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 import { getUserBalance } from '@/services/transaction.service'
 import { enforceRateLimits } from '@/lib/rateLimit'
@@ -10,6 +11,8 @@ export async function GET(req: Request) {
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, null)
+    if (denied) return denied
 
     const limited = await enforceRateLimits([{ key: `export:${session.userId}`, limit: 15, windowSec: 600 }])
     if (limited) return limited

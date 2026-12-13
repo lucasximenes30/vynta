@@ -324,6 +324,8 @@ export default function ManageCategoriesModal({ onClose, onRefresh }: ManageCate
                           </div>
                         </div>
                         
+                        {/* Default categories are shared by every account and stay read-only. */}
+                        {cat.userId !== null && (
                         <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto">
                           <button type="button"
                             onClick={() => startEdit(cat)}
@@ -345,6 +347,7 @@ export default function ManageCategoriesModal({ onClose, onRefresh }: ManageCate
                             )}
                           </button>
                         </div>
+                        )}
                       </>
                     )}
                   </div>

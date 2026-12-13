@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { archiveHabit, updateHabit } from '@/services/habit.service'
 
 export async function DELETE(
@@ -9,6 +10,8 @@ export async function DELETE(
 ) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'habits')
+  if (denied) return denied
 
   const { id } = await params
 
@@ -33,6 +36,8 @@ export async function PATCH(
 ) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'habits')
+  if (denied) return denied
 
   const { id } = await params
 

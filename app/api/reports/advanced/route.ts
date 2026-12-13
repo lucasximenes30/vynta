@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { enforceRateLimits } from '@/lib/rateLimit'
 import { getFinancialOccurrences } from '@/services/transaction.service'
 import { analyzeFinancialHealth } from '@/lib/financialHealth'
@@ -7,6 +8,8 @@ import { analyzeFinancialHealth } from '@/lib/financialHealth'
 export async function GET(request: Request) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, null)
+  if (denied) return denied
   const limited = await enforceRateLimits([{ key: `advanced-reports:${session.userId}`, limit: 20, windowSec: 600 }])
   if (limited) return limited
   const now = new Date()

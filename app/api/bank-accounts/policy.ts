@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { isAllowedMutationOrigin } from '@/lib/requestPolicy'
 import { enforceRateLimits } from '@/lib/rateLimit'
 import { BankAccountError } from '@/services/bankAccount.service'
@@ -13,6 +14,8 @@ export async function authorize(request: Request) {
   if (!isAllowedMutationOrigin(request)) return { response: json({ error: 'Origem não permitida' }, 403) }
   const session = await getSession()
   if (!session) return { response: json({ error: 'Não autenticado' }, 401) }
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return { response: denied }
   if (request.method !== 'GET') {
     const limited = await enforceRateLimits([{ key: `bank-accounts:${session.userId}`, limit: 30, windowSec: 900 }])
     if (limited) return { response: limited }

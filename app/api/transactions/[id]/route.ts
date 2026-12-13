@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 import { transactionInputSchema } from '@/lib/transactionValidation'
 import { enforceRateLimits } from '@/lib/rateLimit'
@@ -12,6 +13,8 @@ export async function DELETE(
   const { id } = await params
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   try {
     const transaction = await prisma.transaction.findUnique({
@@ -66,6 +69,8 @@ export async function PUT(
   const { id } = await params
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   const limited = await enforceRateLimits([{ key: `transaction-write:${session.userId}`, limit: 120, windowSec: 60 }])
   if (limited) return limited

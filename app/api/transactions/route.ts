@@ -2,6 +2,7 @@ import { offlineRecordId } from '@/lib/offlineMutation'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { createTransaction, getTransactionsByUser, getUserBalance, getMonthlySummary } from '@/services/transaction.service'
 import { verifyCardOwnership } from '@/services/card.service'
 import { prisma } from '@/lib/prisma'
@@ -29,6 +30,8 @@ const createSchema = z.object({
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   const [transactions, balance, monthly] = await Promise.all([
     getTransactionsByUser(session.userId),
@@ -42,6 +45,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
   const limited = await enforceRateLimits([{ key: `transaction-write:${session.userId}`, limit: 120, windowSec: 60 }])
   if (limited) return limited
 

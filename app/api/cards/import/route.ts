@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { importCardInvoice } from '@/services/card.service'
 import { enforceRateLimits } from '@/lib/rateLimit'
 import { readBoundedText } from '@/lib/boundedBody'
@@ -37,6 +38,8 @@ const importSchema = z.object({
 export async function POST(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
   const limited = await enforceRateLimits([{ key: `invoice-import:${session.userId}`, limit: 10, windowSec: 3600 }])
   if (limited) return limited
 
