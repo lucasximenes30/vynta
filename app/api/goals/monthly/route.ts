@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 
 export async function GET(req: Request) {
@@ -8,6 +9,8 @@ export async function GET(req: Request) {
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'goals')
+    if (denied) return denied
 
     const { searchParams } = new URL(req.url)
     const yearParam = searchParams.get('year')

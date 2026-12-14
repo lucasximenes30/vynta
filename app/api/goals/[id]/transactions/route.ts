@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 import { createTransaction } from '@/services/transaction.service'
 
@@ -9,6 +10,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'goals')
+    if (denied) return denied
 
     const { id: goalId } = await params
     const { amount, type = 'DEPOSIT', description, syncWithBalance } = await req.json()

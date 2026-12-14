@@ -95,6 +95,12 @@ export async function activateRecurringSubscription({
     prisma.user.findUnique({ where: { id: userId }, select: { subscriptionId: true, subscriptionEndDate: true } }),
   ])
 
+  // The account may have been deleted after checkout; never fail the webhook on a missing row.
+  if (!current) {
+    console.error(`[Subscription Service] Charge ${chargeId} references missing user ${userId}; not activated.`)
+    return null
+  }
+
   // First-month offer: one-time charge, exactly PROMO_FIRST_MONTH.accessDays of access, no renewal.
   const isPromo = pendingCheckout?.rawStatus === PROMO_CHECKOUT_STATUS
   // Subscribing while the promo month still runs keeps the days already paid for.

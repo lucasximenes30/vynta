@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { financialToday } from '@/lib/financialPeriod'
 import {
   getTransactionsByMonth,
@@ -14,6 +15,8 @@ import {
 export async function GET(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   const searchParams = request.nextUrl.searchParams
   const type = searchParams.get('type') // 'summary', 'transactions', 'comparison', 'available'

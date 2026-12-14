@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { deleteWorkoutDay, updateWorkoutDay } from '@/services/workoutDay.service'
 
 const updateWorkoutDaySchema = z.object({
@@ -14,6 +15,8 @@ export async function PATCH(
 ) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'workout')
+  if (denied) return denied
 
   const { id } = await params
 
@@ -45,6 +48,8 @@ export async function DELETE(
 ) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'workout')
+  if (denied) return denied
 
   const { id } = await params
 

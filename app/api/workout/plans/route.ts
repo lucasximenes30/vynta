@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { createWorkoutPlan, getActiveWorkoutPlanByUser } from '@/services/workoutPlan.service'
 
 const createWorkoutPlanSchema = z.object({
@@ -10,6 +11,8 @@ const createWorkoutPlanSchema = z.object({
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'workout')
+  if (denied) return denied
 
   const plan = await getActiveWorkoutPlanByUser(session.userId)
   return NextResponse.json({ plan })
@@ -18,6 +21,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'workout')
+  if (denied) return denied
 
   try {
     const body = await request.json()

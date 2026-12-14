@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { isAllowedMutationOrigin } from '@/lib/requestPolicy'
 import { enforceRateLimits } from '@/lib/rateLimit'
 import { offlineRecordId } from '@/lib/offlineMutation'
@@ -16,7 +17,8 @@ async function authorize(request: Request) {
   if (!isAllowedMutationOrigin(request)) return { response: json({ error: 'Origem não permitida.' }, 403) }
   const session = await getSession()
   if (!session) return { response: json({ error: 'Entre novamente para sincronizar seu treino.' }, 401) }
-  if (!session.canUseWorkout) return { response: json({ error: 'O módulo de treinos não está disponível nesta conta.' }, 403) }
+  const denied = featureAccessDenied(session, 'workout')
+  if (denied) return { response: denied }
   const owner = request.headers.get('x-vynta-owner')
   if (owner && owner !== session.userId) return { response: json({ error: 'Este treino pertence a outra conta.' }, 403) }
   return { userId: session.userId }

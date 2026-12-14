@@ -1,6 +1,7 @@
 import { offlineRecordId } from '@/lib/offlineMutation'
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 import { parseISO, startOfDay, endOfDay } from 'date-fns'
 
@@ -10,6 +11,8 @@ export async function GET(req: Request) {
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'agenda')
+    if (denied) return denied
 
     const { searchParams } = new URL(req.url)
     const startStr = searchParams.get('start')
@@ -52,6 +55,8 @@ export async function POST(req: Request) {
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'agenda')
+    if (denied) return denied
 
     const data = await req.json()
     const { title, description, date, startTime, endTime, isAllDay, category, color, isRecurring, recurrence, reminders } = data

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { getCardsByUser, createCard } from '@/services/card.service'
 
 const createCardSchema = z.object({
@@ -16,6 +17,8 @@ const createCardSchema = z.object({
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   const cards = await getCardsByUser(session.userId)
   return NextResponse.json({ cards })
@@ -24,6 +27,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   try {
     const body = await request.json()

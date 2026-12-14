@@ -1,6 +1,7 @@
 import { offlineRecordId } from '@/lib/offlineMutation'
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 
 export async function GET() {
@@ -9,6 +10,8 @@ export async function GET() {
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'goals')
+    if (denied) return denied
 
     const goals = await prisma.financialGoal.findMany({
       where: { userId: session.userId },
@@ -33,6 +36,8 @@ export async function POST(req: Request) {
     if (!session?.userId) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
+    const denied = featureAccessDenied(session, 'goals')
+    if (denied) return denied
 
     const data = await req.json()
     const { title, targetAmount, deadline, category, description, color, icon } = data

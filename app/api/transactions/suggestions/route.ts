@@ -1,6 +1,7 @@
 import { resolveTransactionCategory } from '@/lib/quickCategorize'
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { prisma } from '@/lib/prisma'
 
 const LOOKBACK_DAYS = 120
@@ -9,6 +10,8 @@ const LOOKBACK_DAYS = 120
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   const groups = await prisma.transaction.groupBy({
     by: ['title', 'category', 'type'],

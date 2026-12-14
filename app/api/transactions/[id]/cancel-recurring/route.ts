@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { featureAccessDenied } from '@/lib/featureAccess'
 import { cancelRecurring } from '@/services/transaction.service'
 
 export async function POST(
@@ -9,6 +10,8 @@ export async function POST(
   const { id } = await params
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const denied = featureAccessDenied(session, 'finance')
+  if (denied) return denied
 
   try {
     const result = await cancelRecurring(id, session.userId)
