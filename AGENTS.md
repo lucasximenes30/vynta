@@ -106,6 +106,7 @@
 ## Navegação / cache do cliente
 - `experimental.staleTimes.dynamic = 30` (next.config): telas visitadas são reaproveitadas por 30s. `components/RouterCacheSync.tsx` marca o cache como sujo após qualquer `fetch` não-GET bem-sucedido para `/api/*` e faz `router.refresh()` na próxima troca de tela. Mutações novas via `fetch('/api/...')` já ficam cobertas.
 - Skeletons por rota (`components/PageSkeleton.tsx` + `loading.tsx`) — mantenha-os parecidos com o layout real.
+- Pixel da Utmify fica desligado (só liga com `NEXT_PUBLIC_UTMIFY_PIXEL_ENABLED=1`): ele duplicava ViewContent/Lead/InitiateCheckout e injetava Purchase sem pagamento no pixel do Meta. Eventos do Meta vêm só de `FacebookPixel` (fbq) + CAPI com `eventID` deduplicado; o script de UTMs da Utmify continua.
 - Pixels de marketing (Utmify, Facebook) e o Google Tag Manager (`components/GoogleTagManager.tsx`, `GTM-TVT2XQSL`, serve a tag do GA4) só carregam nas rotas de aquisição/checkout (`components/MarketingScripts.tsx`); não os coloque nas telas logadas.
 - Animações simples: use as classes CSS `animate-in fade-in zoom-in-95 slide-in-from-bottom-*` (definidas em `globals.css`) em vez de framer-motion; `collapse-grid[data-open]` para acordeões.
 

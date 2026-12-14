@@ -11,6 +11,7 @@ import { openQuickAdd } from '@/lib/quickAdd'
 import dynamic from 'next/dynamic'
 
 const PushPrompt = dynamic(() => import('@/components/push/PushPrompt'), { ssr: false })
+const FirstStepsCard = dynamic(() => import('@/components/onboarding/FirstStepsCard'), { ssr: false })
 
 interface Session {
   userId: string
@@ -230,6 +231,15 @@ export default function DashboardClient({
                 <Lucide.ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
+          )}
+
+          {plan === 'FREE_TRIAL' && (
+            <FirstStepsCard
+              income={balance.income}
+              expense={balance.expense}
+              balance={balance.balance}
+              habitCount={habits.length}
+            />
           )}
 
           {!isNewUser && <PushPrompt />}

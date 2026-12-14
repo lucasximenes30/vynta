@@ -10,6 +10,11 @@ import GoogleTagManager from './GoogleTagManager'
 
 // Ad/attribution pixels only matter on the acquisition and checkout funnel. Keeping them off the
 // logged-in app screens frees the main thread on phones (PWA cold start goes straight to /dashboard).
+// The Utmify browser pixel forwards its own ViewContent/Lead/InitiateCheckout (and, from the Utmify
+// panel, Purchase) to the same Meta pixel the app already feeds via fbq + CAPI. That duplicated and
+// phantom events polluted the dataset Meta optimizes on, so it stays off unless explicitly re-enabled.
+const UTMIFY_PIXEL_ENABLED = process.env.NEXT_PUBLIC_UTMIFY_PIXEL_ENABLED === '1'
+
 const MARKETING_ROUTES = ['/', '/login', '/register', '/sucesso', '/payment', '/subscription', '/unlock', '/esqueci-a-senha']
 
 export default function MarketingScripts() {
@@ -31,7 +36,7 @@ export default function MarketingScripts() {
       />
       <GoogleTagManager />
       <FacebookPixel />
-      <UtmifyPixel />
+      {UTMIFY_PIXEL_ENABLED && <UtmifyPixel />}
     </>
   )
 }
