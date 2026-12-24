@@ -257,7 +257,7 @@ export default function LandingPage() {
         </div>
         <div className="rise-soft relative mx-auto h-[420px] w-full max-w-[480px] sm:h-[510px]" style={{ ['--d' as string]: '0.2s' }}>
           <div className="absolute right-0 top-0 w-[70%] rounded-full bg-[radial-gradient(ellipse,rgba(173,166,206,0.13),transparent_70%)]" data-parallax="0.025">
-            <Image src={holiday ? '/assets/mascot/holiday-v1.webp' : '/assets/mascot/guide-pointing-v1.webp'} alt={holiday ? 'Brotô, o personagem do Vynta, de braços cruzados e com chapéu de Natal' : 'Brotô, o personagem do Vynta, sorrindo e apontando'} width={640} height={holiday ? 640 : 679} priority sizes="(min-width: 640px) 336px, 65vw" className="h-auto w-full" />
+            <Image src={holiday ? '/assets/mascot/holiday-v2.webp' : '/assets/mascot/guide-pointing-v1.webp'} alt={holiday ? 'Brotô, o personagem do Vynta, de braços cruzados e com chapéu de Natal' : 'Brotô, o personagem do Vynta, sorrindo e apontando'} width={640} height={holiday ? 640 : 679} priority sizes="(min-width: 640px) 336px, 65vw" className="h-auto w-full" />
           </div>
           <div className="absolute bottom-6 left-0 w-[44%] sm:bottom-5" data-parallax="-0.025">
             <Phone src="/images/landing/finances-mobile.webp" alt="Finanças do Vynta: saldo, receitas e despesas do mês" priority sizes="(min-width: 640px) 210px, 40vw" />

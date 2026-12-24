@@ -113,7 +113,7 @@ function PromoOfferModal({ onClose }: { onClose: () => void }) {
           <X className="h-5 w-5" />
         </button>
         {holiday ? (
-          <Image src="/assets/mascot/holiday-v1.webp" alt="Brotô de braços cruzados, com chapéu de Natal" width={640} height={640} sizes="128px" className="mx-auto mb-3 h-auto w-32" />
+          <Image src="/assets/mascot/holiday-v2.webp" alt="Brotô de braços cruzados, com chapéu de Natal" width={640} height={640} sizes="128px" className="mx-auto mb-3 h-auto w-32" />
         ) : (
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-500/10">
             <Sparkles className="h-6 w-6 text-brand-600 dark:text-brand-400" />
