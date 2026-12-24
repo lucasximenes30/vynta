@@ -15,8 +15,14 @@ import SavingsSimulator from '@/components/landing/SavingsSimulator'
 import { NotificationsMock, QuickAddMock } from '@/components/landing/ProductMocks'
 import {
   PLANS, PLAN_FEATURES, TRIAL_DAYS, YEARLY_DISCOUNT_PERCENT, YEARLY_MONTHLY_EQUIVALENT_CENTS,
-  YEARLY_SAVINGS_CENTS, formatBRL,
+  YEARLY_SAVINGS_CENTS, formatBRL, isHolidaySeason,
 } from '@/lib/plans'
+import HolidayDecor from '@/components/holiday/HolidayDecor'
+import HolidayRibbon from '@/components/holiday/HolidayRibbon'
+import HolidayBanner from '@/components/holiday/HolidayBanner'
+
+// Refreshes the static page so the year-end special leaves on its own when it ends.
+export const revalidate = 600
 
 export const metadata: Metadata = {
   title: { absolute: 'Vynta — Saiba quanto sobra antes do mês acabar' },
@@ -187,6 +193,7 @@ function Phone({ src, alt, priority = false, sizes = '280px', className = '' }: 
 }
 
 export default function LandingPage() {
+  const holiday = isHolidaySeason()
   return (
     <main className="landing relative min-h-[100dvh] overflow-x-clip bg-[#14121c] font-sans text-[#e8e3ef] selection:bg-sprout-lime">
       <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
@@ -196,6 +203,10 @@ export default function LandingPage() {
       {/* Covers the iOS status bar / bottom toolbar areas, where Safari shows the light body bg */}
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[#14121c]" />
       <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-[650px] w-[65%] bg-[radial-gradient(ellipse_at_top_right,rgba(173,166,206,0.18),transparent_70%)]" />
+
+      <HolidayDecor initial={holiday} snow={false} className="absolute inset-x-0 top-0 z-30 h-7" />
+      <HolidayDecor initial={holiday} lights={false} className="fixed inset-0 z-20" />
+      <HolidayRibbon initial={holiday} />
 
       {/* Header */}
       <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
@@ -246,7 +257,7 @@ export default function LandingPage() {
         </div>
         <div className="rise-soft relative mx-auto h-[420px] w-full max-w-[480px] sm:h-[510px]" style={{ ['--d' as string]: '0.2s' }}>
           <div className="absolute right-0 top-0 w-[70%] rounded-full bg-[radial-gradient(ellipse,rgba(173,166,206,0.13),transparent_70%)]" data-parallax="0.025">
-            <Image src="/assets/mascot/guide-pointing-v1.webp" alt="Brotô, o personagem do Vynta, sorrindo e apontando" width={640} height={679} priority sizes="(min-width: 640px) 336px, 65vw" className="h-auto w-full" />
+            <Image src={holiday ? '/assets/mascot/holiday-v1.webp' : '/assets/mascot/guide-pointing-v1.webp'} alt={holiday ? 'Brotô, o personagem do Vynta, de braços cruzados e com chapéu de Natal' : 'Brotô, o personagem do Vynta, sorrindo e apontando'} width={640} height={holiday ? 640 : 679} priority sizes="(min-width: 640px) 336px, 65vw" className="h-auto w-full" />
           </div>
           <div className="absolute bottom-6 left-0 w-[44%] sm:bottom-5" data-parallax="-0.025">
             <Phone src="/images/landing/finances-mobile.webp" alt="Finanças do Vynta: saldo, receitas e despesas do mês" priority sizes="(min-width: 640px) 210px, 40vw" />
@@ -503,6 +514,8 @@ export default function LandingPage() {
             title="Um plano. Tudo incluso."
             subtitle={`Comece com ${TRIAL_DAYS} dias grátis. Você só paga se decidir continuar.`}
           />
+
+          <HolidayBanner initial={holiday} />
 
           <div className="mt-12 grid items-stretch gap-5 md:grid-cols-2" data-reveal-stagger="120">
             {/* Yearly */}

@@ -56,6 +56,7 @@
 - Remarketing por e-mail: `services/emailScheduler.service.ts` roda no `GET /api/cron/push` (never-used, inactive 3d+, trial-last-day, trial-expired, promo-ending). Dedupe permanente em `email_logs (userId, key)`; respeita `User.emailOptOut` (`/api/email/unsubscribe`).
 - Push de reengajamento (2, 3, 5, 7, 10, 14 dias sem abrir) e da oferta no `pushScheduler` (janela 09–21h, ou seja, roda no cron das 20h).
 - Oferta 1º mês (`PROMO_FIRST_MONTH` em `lib/plans.ts`, R$14,90/30 dias): checkout AVULSO (`createPromoCheckout`, `planTier: 'promo'` em `/api/payments/create`); a ativação reconhece pelo `PaymentTransaction.rawStatus = PROMO_CHECKOUT_STATUS` e grava `subscriptionId = promo_<checkout>` sem renovação. Elegível: `FREE_TRIAL` que nunca pagou, até 7 dias após o fim do trial (`isPromoEligible`). Quem está no mês promo pode acessar `/subscription`; ao assinar, os dias restantes são somados.
+- Especial de fim de ano (`HOLIDAY_OFFER` em `lib/plans.ts`): substitui a oferta de 1º mês entre `startsAt` e `endsAt` e volta sozinho ao normal. `priceCents` é o TOTAL cobrado (pagamento único, 60 dias); toda a copy sai de `currentPromo()`. Checkout marcado com `HOLIDAY_CHECKOUT_STATUS`, honrado mesmo se pago depois do prazo; os dias de teste restantes são somados. Decoração em `components/holiday/`. Landing, login e cadastro usam `revalidate` para a página estática acompanhar as datas.
 - Admin → Usuários: coluna/filtro "Último acesso", resumo de uso e aba "Atividade" (`getUserRecentActivity`, `getLastActivityByUser`).
 
 ## Agenda externa (iCal / Google)

@@ -1,4 +1,4 @@
-import { PLANS, PROMO_FIRST_MONTH, formatBRL } from '@/lib/plans'
+import { PLANS, currentPromo, formatBRL } from '@/lib/plans'
 import { INSTAGRAM_URL } from '@/lib/social'
 
 // Two styles on purpose:
@@ -110,7 +110,19 @@ ${unsubscribeUrl ? `<p style="margin:24px 0 0;font-size:12px;color:#999999">Não
   return { subject, html, text }
 }
 
-const PROMO = formatBRL(PROMO_FIRST_MONTH.priceCents)
+/** Offer copy at send time, so the year-end special replaces the first-month offer only while it lasts. */
+function promoCopy() {
+  const offer = currentPromo()
+  const holiday = offer.id === 'holiday'
+  return {
+    price: offer.priceLabel,
+    sentence: holiday
+      ? `no especial de fim de ano, os 2 primeiros meses saem por ${offer.priceLabel}`
+      : `o primeiro mês sai por ${offer.priceLabel}`,
+    payment: offer.chargeLabel.charAt(0).toLowerCase() + offer.chargeLabel.slice(1),
+    deadline: holiday ? 'Essa condição vale até 31/12.' : 'Essa condição vale só por mais alguns dias.',
+  }
+}
 const FULL = formatBRL(PLANS.pro.priceCents)
 
 // ── account e-mails ──────────────────────────────────────────────────────────
@@ -170,13 +182,14 @@ export function inactiveEmail(name: string, days: number, unsubscribeUrl?: strin
 }
 
 export function trialLastDayEmail(name: string, unsubscribeUrl?: string): RenderedEmail {
+  const promo = promoCopy()
   return letter(`${strip(firstName(name))}, seu teste do Vynta termina hoje`, {
     name,
     paragraphs: [
       'Passando para avisar que o seu teste grátis do Vynta acaba nas próximas horas.',
-      `Para você não perder o que já organizou, deixei uma condição só para quem está no teste: o primeiro mês sai por ${PROMO} (o normal é ${FULL}). É um pagamento único, via Pix ou cartão, e o acesso continua na hora.`,
+      `Para você não perder o que já organizou, deixei uma condição só para quem está no teste: ${promo.sentence} (o normal é ${FULL} por mês). É um ${promo.payment}, via Pix ou cartão, e o acesso continua na hora.`,
     ],
-    linkText: `Continuar no Vynta por ${PROMO}`,
+    linkText: `Continuar no Vynta por ${promo.price}`,
     linkUrl: link('/subscription?offer=promo'),
     after: ['Seus dados ficam guardados mesmo se o teste acabar.'],
     unsubscribeUrl,
@@ -184,11 +197,12 @@ export function trialLastDayEmail(name: string, unsubscribeUrl?: string): Render
 }
 
 export function trialExpiredEmail(name: string, unsubscribeUrl?: string): RenderedEmail {
+  const promo = promoCopy()
   return letter(`${strip(firstName(name))}, seus dados no Vynta continuam salvos`, {
     name,
     paragraphs: [
       'Seu teste grátis terminou, mas tudo que você cadastrou continua lá, do jeito que você deixou.',
-      `Se quiser voltar, ainda dá tempo de aproveitar o primeiro mês por ${PROMO}, pagamento único via Pix ou cartão. Essa condição vale só por mais alguns dias.`,
+      `Se quiser voltar, ainda dá tempo: ${promo.sentence}, ${promo.payment} via Pix ou cartão. ${promo.deadline}`,
     ],
     linkText: 'Reativar meu acesso',
     linkUrl: link('/subscription?offer=promo'),
@@ -198,10 +212,10 @@ export function trialExpiredEmail(name: string, unsubscribeUrl?: string): Render
 
 export function promoEndingEmail(name: string, daysLeft: number, unsubscribeUrl?: string): RenderedEmail {
   const when = daysLeft === 1 ? 'amanhã' : `em ${daysLeft} dias`
-  return letter('Seu primeiro mês no Vynta está acabando', {
+  return letter('Seu período promocional no Vynta está acabando', {
     name,
     paragraphs: [
-      `Seu primeiro mês no Vynta termina ${when}.`,
+      `Seu período promocional no Vynta termina ${when}.`,
       `Para continuar com os lembretes de contas, relatórios e hábitos sem interrupção, é só escolher um plano: mensal por ${FULL} ou anual com desconto. Os dias que faltam do mês atual são somados ao plano.`,
     ],
     linkText: 'Escolher meu plano',

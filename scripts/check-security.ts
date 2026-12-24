@@ -1,4 +1,5 @@
 import { checkWorkout } from './check-workout'
+import { checkPromo } from './check-promo'
 import { analyzeFinancialHealth } from '../lib/financialHealth'
 import { guessCategory, resolveTransactionCategory } from '../lib/quickCategorize'
 import { localizeCategoryName } from '../lib/categories'
@@ -47,6 +48,7 @@ async function isolated(entry: string, mocks: Record<string, string>) {
 
 async function main() {
   await checkWorkout()
+  await checkPromo(isolated)
   const recurringHistory = { id: 'recurring', date: '2026-01-01T12:00:00Z', isRecurring: true, recurringDay: 31 }
   assert.equal(historyDate(recurringHistory, '2026-02', []), '2026-02-28', 'history clamps the selected occurrence, not the registration date')
   assert.equal(historyDate({ ...recurringHistory, recurringDay: 5, payDayType: 'business_day' }, '2026-11', []), '2026-11-06')

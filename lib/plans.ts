@@ -48,6 +48,68 @@ export const PROMO_FIRST_MONTH = {
   windowDaysAfterTrial: 7,
 } as const
 
+/**
+ * Year-end special: replaces the first-month offer until `endsAt`. Same one-time charge, longer access.
+ * `priceCents` is the TOTAL charged. To sell both months for a single R$ 14,90, set it to 1490;
+ * every screen, e-mail, push and checkout derives its copy from here.
+ */
+export const HOLIDAY_OFFER = {
+  priceCents: 2980,
+  months: 2,
+  accessDays: 60,
+  startsAt: '2026-12-24T00:00:00-03:00',
+  endsAt: '2026-12-31T23:59:59-03:00',
+  endsLabel: '31/12',
+} as const
+
+export function isHolidaySeason(now: number = Date.now()): boolean {
+  return now >= Date.parse(HOLIDAY_OFFER.startsAt) && now <= Date.parse(HOLIDAY_OFFER.endsAt)
+}
+
+export interface PromoOffer {
+  id: 'first_month' | 'holiday'
+  priceCents: number
+  regularCents: number
+  /** Regular price in the same unit as priceLabel, to be struck through beside it. */
+  regularLabel: string
+  accessDays: number
+  /** Headline price ("R$ 14,90/mês" or a single total). */
+  priceLabel: string
+  /** "1º mês" or "2 primeiros meses", used with the price: "<periodLabel> por <priceLabel>". */
+  periodLabel: string
+  /** What is charged now, always the real total. */
+  chargeLabel: string
+}
+
+/** The one-time offer on sale right now. */
+export function currentPromo(now: number = Date.now()): PromoOffer {
+  if (isHolidaySeason(now)) {
+    const { priceCents, months, accessDays } = HOLIDAY_OFFER
+    const total = formatBRL(priceCents)
+    const perMonth = priceCents > PROMO_FIRST_MONTH.priceCents
+    return {
+      id: 'holiday',
+      priceCents,
+      regularCents: PLANS.pro.priceCents * months,
+      accessDays,
+      regularLabel: perMonth ? `${formatBRL(PLANS.pro.priceCents)}/mês` : formatBRL(PLANS.pro.priceCents * months),
+      priceLabel: perMonth ? `${formatBRL(Math.round(priceCents / months))}/mês` : total,
+      periodLabel: `${months} primeiros meses`,
+      chargeLabel: `Pagamento único de ${total}`,
+    }
+  }
+  return {
+    id: 'first_month',
+    priceCents: PROMO_FIRST_MONTH.priceCents,
+    regularCents: PLANS.pro.priceCents,
+    accessDays: PROMO_FIRST_MONTH.accessDays,
+    regularLabel: formatBRL(PLANS.pro.priceCents),
+    priceLabel: formatBRL(PROMO_FIRST_MONTH.priceCents),
+    periodLabel: '1º mês',
+    chargeLabel: 'Pagamento único',
+  }
+}
+
 /** True while a trial account (that never paid) can still buy the first-month offer. */
 export function isPromoEligible(
   user: { plan?: string | null; role?: string | null; subscriptionExpiresAt?: Date | string | null },

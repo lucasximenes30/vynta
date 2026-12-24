@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { userHasAccess } from '@/lib/access'
-import { PROMO_FIRST_MONTH, formatBRL, isPromoEligible } from '@/lib/plans'
+import { currentPromo, isPromoEligible } from '@/lib/plans'
 import { listUserNotifications } from '@/services/notification.service'
 import { DEFAULT_PREFERENCES, isPushConfigured, sendToSubscriptions, type PushPayload } from '@/services/push.service'
 
@@ -113,7 +113,10 @@ export async function runScheduledPushes(now = new Date()) {
     return { user: u, prefs, local: localTime(prefs.timezone, now), hasAccess: userHasAccess(u, now.getTime()) }
   })
 
-  const promoPrice = formatBRL(PROMO_FIRST_MONTH.priceCents)
+  const offer = currentPromo(now.getTime())
+  const promoSentence = offer.id === 'holiday'
+    ? `seus 2 primeiros meses saem por ${offer.priceLabel} até 31/12`
+    : `seu 1º mês sai por ${offer.priceLabel}`
 
   // Trial ending: the only reminder sent to users still on the free trial's last day, regardless of slot.
   for (const { user, local } of ctx) {
@@ -125,7 +128,7 @@ export async function runScheduledPushes(now = new Date()) {
         key: `trial-ending:${user.subscriptionExpiresAt.toISOString().slice(0, 10)}`,
         payload: {
           title: 'Último dia do seu teste grátis',
-          body: `Continue com tudo que você já organizou: seu 1º mês sai por ${promoPrice} se assinar agora.`,
+          body: `Continue com tudo que você já organizou: ${promoSentence}.`,
           url: '/subscription?offer=promo&source=push',
           tag: 'trial',
         },
@@ -146,8 +149,8 @@ export async function runScheduledPushes(now = new Date()) {
           userId: user.id,
           key: during ? `promo-offer:trial-day-${trialDay}` : `promo-offer:expired-day-${daysAfter}`,
           payload: during
-            ? { title: 'Está gostando do Vynta?', body: `Assine agora e pague só ${promoPrice} no primeiro mês.`, url: '/subscription?offer=promo&source=push', tag: 'promo' }
-            : { title: 'Seus dados continuam salvos', body: `Volte a usar o Vynta: o 1º mês sai por ${promoPrice} por pouco tempo.`, url: '/subscription?offer=promo&source=push', tag: 'promo' },
+            ? { title: 'Está gostando do Vynta?', body: `Assinando agora, ${promoSentence}.`, url: '/subscription?offer=promo&source=push', tag: 'promo' }
+            : { title: 'Seus dados continuam salvos', body: `Volte a usar o Vynta: ${promoSentence}.`, url: '/subscription?offer=promo&source=push', tag: 'promo' },
         })
       }
     }
@@ -160,7 +163,7 @@ export async function runScheduledPushes(now = new Date()) {
           userId: user.id,
           key: `promo-ending:${user.subscriptionEndDate.toISOString().slice(0, 10)}:${daysLeft}`,
           payload: {
-            title: daysLeft === 1 ? 'Seu mês promocional acaba amanhã' : 'Seu mês promocional acaba em 3 dias',
+            title: daysLeft === 1 ? 'Seu período promocional acaba amanhã' : 'Seu período promocional acaba em 3 dias',
             body: 'Escolha um plano para continuar com lembretes, relatórios e tudo que você organizou.',
             url: '/subscription?source=push',
             tag: 'promo-ending',

@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { Check, Loader2, Sparkles, X } from 'lucide-react'
 import InstagramIcon from '@/components/icons/InstagramIcon'
 import { readTour } from '@/lib/tour'
 import { trackFunnelEvent } from '@/lib/funnel'
 import { startPromoCheckout } from './PromoOfferCard'
-import { PLANS, PROMO_FIRST_MONTH, formatBRL } from '@/lib/plans'
+import { HOLIDAY_OFFER, currentPromo } from '@/lib/plans'
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from '@/lib/social'
 
 /**
@@ -94,6 +95,8 @@ export default function EngagementHost() {
 }
 
 function PromoOfferModal({ onClose }: { onClose: () => void }) {
+  const offer = currentPromo()
+  const holiday = offer.id === 'holiday'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -109,27 +112,31 @@ function PromoOfferModal({ onClose }: { onClose: () => void }) {
         <button onClick={onClose} aria-label="Fechar" className="absolute right-4 top-4 p-2 rounded-xl text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800">
           <X className="h-5 w-5" />
         </button>
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-500/10">
-          <Sparkles className="h-6 w-6 text-brand-600 dark:text-brand-400" />
-        </div>
-        <h2 className="text-center font-display text-xl font-bold text-surface-900 dark:text-white">Está gostando do Vynta?</h2>
+        {holiday ? (
+          <Image src="/assets/mascot/holiday-v1.webp" alt="Brotô de braços cruzados, com chapéu de Natal" width={640} height={640} sizes="128px" className="mx-auto mb-3 h-auto w-32" />
+        ) : (
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-500/10">
+            <Sparkles className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+          </div>
+        )}
+        <h2 className="text-center font-display text-xl font-bold text-surface-900 dark:text-white">{holiday ? 'Especial de fim de ano' : 'Está gostando do Vynta?'}</h2>
         <p className="mt-2 text-center text-sm text-surface-500 dark:text-surface-400">
-          Assinando agora, seu primeiro mês sai por um preço especial.
+          {holiday ? `Comece 2027 organizado: oferta válida até ${HOLIDAY_OFFER.endsLabel}.` : 'Assinando agora, seu primeiro mês sai por um preço especial.'}
         </p>
         <div className="my-5 rounded-2xl border border-brand-200 dark:border-brand-500/30 bg-brand-50/60 dark:bg-brand-500/10 p-4 text-center">
-          <span className="text-sm text-surface-400 line-through">{formatBRL(PLANS.pro.priceCents)}</span>
-          <div className="font-display text-4xl font-extrabold text-brand-600 dark:text-brand-300">{formatBRL(PROMO_FIRST_MONTH.priceCents)}</div>
-          <span className="text-xs font-semibold text-surface-500 dark:text-surface-400">no 1º mês · {PROMO_FIRST_MONTH.accessDays} dias de acesso completo</span>
+          <span className="text-sm text-surface-400 line-through">{offer.regularLabel}</span>
+          <div className="font-display text-4xl font-extrabold text-brand-600 dark:text-brand-300">{offer.priceLabel}</div>
+          <span className="text-xs font-semibold text-surface-500 dark:text-surface-400">{holiday ? 'nos' : 'no'} {offer.periodLabel} · {offer.accessDays} dias de acesso completo</span>
         </div>
         <ul className="mb-5 space-y-1.5 text-sm text-surface-600 dark:text-surface-300">
-          {['Pagamento único via Pix ou cartão', 'Sem renovação automática', 'Seus dados do teste continuam salvos'].map((t) => (
+          {[`${offer.chargeLabel} via Pix ou cartão`, 'Sem renovação automática', 'Seus dados do teste continuam salvos'].map((t) => (
             <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" strokeWidth={2.5} />{t}</li>
           ))}
         </ul>
         {error && <p className="mb-3 rounded-xl bg-rose-500/10 px-3 py-2 text-center text-sm text-rose-600 dark:text-rose-300">{error}</p>}
         <button onClick={accept} disabled={loading} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 font-bold text-white shadow-lg shadow-brand-500/30 hover:bg-brand-500 disabled:opacity-70">
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          {loading ? 'Abrindo pagamento...' : `Quero por ${formatBRL(PROMO_FIRST_MONTH.priceCents)}`}
+          {loading ? 'Abrindo pagamento...' : `Quero por ${offer.priceLabel}`}
         </button>
         <button onClick={onClose} className="mt-2 h-10 w-full text-sm font-medium text-surface-500 hover:text-surface-700 dark:hover:text-surface-300">
           Agora não
