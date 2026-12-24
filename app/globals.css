@@ -486,3 +486,16 @@ input::-webkit-datetime-edit { min-width: 0; padding: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .app-shell button:active { scale: .98; }
 }
+
+/* Year-end decoration (components/holiday) */
+.holiday-lights { position: absolute; inset: 0 0 auto; height: 26px; display: flex; justify-content: space-around; }
+.holiday-lights::before { content: ''; position: absolute; inset: 0 0 auto; height: 14px; background: radial-gradient(ellipse 50% 100% at 50% 0, transparent 92%, rgba(173, 166, 206, 0.55) 94%, transparent 100%) 0 0 / 14.2857% 100%; }
+.holiday-lights span { position: relative; width: 7px; height: 10px; flex: none; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: currentColor; box-shadow: 0 0 9px 1px currentColor; animation: holiday-glow 1.8s ease-in-out infinite alternate; }
+.holiday-flake { position: absolute; top: -10px; border-radius: 9999px; background: #fff; animation: holiday-fall linear infinite; will-change: transform; }
+@keyframes holiday-glow { from { opacity: 0.4; } to { opacity: 1; } }
+@keyframes holiday-fall { to { transform: translate3d(var(--drift, 0), 105vh, 0); } }
+@media (max-width: 640px) { .holiday-lights span:nth-child(n + 15) { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .holiday-flake { display: none; }
+  .holiday-lights span { animation: none; }
+}

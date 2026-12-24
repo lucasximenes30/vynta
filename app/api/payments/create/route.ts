@@ -3,7 +3,7 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createPromoCheckout, createSubscriptionCheckout } from '@/services/abacatepay.service'
 import { getPromoEligibility } from '@/services/subscription.service'
-import { normalizeTier, PLANS, PROMO_FIRST_MONTH } from '@/lib/plans'
+import { currentPromo, normalizeTier, PLANS } from '@/lib/plans'
 import { notifyAdminsPendingSale } from '@/services/push.service'
 import { FacebookService } from '@/services/facebook.service'
 import { enforceRateLimits } from '@/lib/rateLimit'
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
 
     const isPromo = rawTier === 'promo'
     const tier = normalizeTier(rawTier)
+    const offer = currentPromo()
     const appUrl = req.nextUrl.origin
 
     if (isPromo && !(await getPromoEligibility(user.id))) {
@@ -86,15 +87,15 @@ export async function POST(req: NextRequest) {
 
     const [checkout] = await Promise.all([
       isPromo
-        ? createPromoCheckout({ userId: user.id, appUrl, sessionId })
+        ? createPromoCheckout({ userId: user.id, appUrl, sessionId, offer })
         : createSubscriptionCheckout({ userId: user.id, tier, appUrl, sessionId }),
       Object.keys(attributionUpdate).length > 0
         ? prisma.user.update({ where: { id: user.id }, data: attributionUpdate }).catch(() => {})
         : Promise.resolve(),
     ])
 
-    const amountCents = isPromo ? PROMO_FIRST_MONTH.priceCents : PLANS[tier].priceCents
-    const contentName = isPromo ? 'promo' : tier
+    const amountCents = isPromo ? offer.priceCents : PLANS[tier].priceCents
+    const contentName = isPromo ? (offer.id === 'holiday' ? 'promo_holiday' : 'promo') : tier
     const eventId = `ic_${checkout.id}`
 
     console.log('[Payments/Create] ✓ Subscription checkout created:', checkout.id)

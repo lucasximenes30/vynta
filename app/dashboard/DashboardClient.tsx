@@ -4,11 +4,15 @@ import { logoutAndRedirect } from '@/lib/logout'
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import * as Lucide from 'lucide-react'
 import { persistTourCompleted, readTour, startTour } from '@/lib/tour'
 import FunnelTracker from '@/components/FunnelTracker'
 import { openQuickAdd } from '@/lib/quickAdd'
 import dynamic from 'next/dynamic'
+import HolidayDecor from '@/components/holiday/HolidayDecor'
+import { useHolidaySeason } from '@/components/holiday/useHolidaySeason'
+import { isHolidaySeason } from '@/lib/plans'
 
 const PushPrompt = dynamic(() => import('@/components/push/PushPrompt'), { ssr: false })
 const FirstStepsCard = dynamic(() => import('@/components/onboarding/FirstStepsCard'), { ssr: false })
@@ -73,6 +77,7 @@ export default function DashboardClient({
   isNewUser,
   showTour,
 }: DashboardClientProps) {
+  const holiday = useHolidaySeason(isHolidaySeason())
   const router = useRouter()
   const [profileName, setProfileName] = useState(session.name)
   const [trialHoursRemaining, setTrialHoursRemaining] = useState<number | null>(null)
@@ -177,7 +182,11 @@ export default function DashboardClient({
           {/* Welcome Banner */}
           <div className="rounded-3xl bg-gradient-to-br from-brand-700 via-brand-800 to-[#393044] p-5 sm:p-8 text-white shadow-xl dark:shadow-brand-500/10 border border-white/10 relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
-            <div className="relative z-10 space-y-3 sm:space-y-4">
+            <HolidayDecor initial={holiday} className="absolute inset-0" />
+            {holiday && (
+              <Image src="/assets/mascot/holiday-v1.webp" alt="" width={640} height={640} sizes="176px" className="pointer-events-none absolute bottom-0 right-4 hidden h-auto w-44 lg:block" />
+            )}
+            <div className={`relative z-10 space-y-3 sm:space-y-4 ${holiday ? 'pt-3 lg:pr-48' : ''}`}>
               <div className="hidden sm:flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 bg-white/15 border border-white/10 text-[10px] font-bold tracking-widest uppercase shadow-sm">
                   <Lucide.Calendar className="w-3.5 h-3.5" />

@@ -1,7 +1,7 @@
 import { AbacatePay } from '@abacatepay/sdk'
 import { prisma } from '@/lib/prisma'
-import { PLANS, PLAN_NAME, PROMO_FIRST_MONTH, type BillingTier } from '@/lib/plans'
-import { PROMO_CHECKOUT_STATUS } from '@/services/subscription.service'
+import { PLANS, PLAN_NAME, type BillingTier, type PromoOffer } from '@/lib/plans'
+import { HOLIDAY_CHECKOUT_STATUS, PROMO_CHECKOUT_STATUS } from '@/services/subscription.service'
 
 const API_BASE = 'https://api.abacatepay.com/v2'
 
@@ -239,21 +239,24 @@ export async function createSubscriptionCheckout({ userId, tier, appUrl, session
 }
 
 /**
- * First-month offer: a one-time checkout (Pix or card) for PROMO_FIRST_MONTH. Activation happens
+ * One-time checkout (Pix or card) for the current offer (first month or year-end special). Activation happens
  * through the usual checkout.completed webhook / status polling, which recognize the pending
  * PaymentTransaction by its rawStatus.
  */
-export async function createPromoCheckout({ userId, appUrl, sessionId }: Omit<CreateSubscriptionCheckoutInput, 'tier'>) {
-  const externalId = `vynta-promo-first-month-${PROMO_FIRST_MONTH.priceCents}`
+export async function createPromoCheckout({ userId, appUrl, sessionId, offer }: Omit<CreateSubscriptionCheckoutInput, 'tier'> & { offer: PromoOffer }) {
+  const isHoliday = offer.id === 'holiday'
+  const externalId = isHoliday
+    ? `vynta-promo-holiday-2026-${offer.priceCents}`
+    : `vynta-promo-first-month-${offer.priceCents}`
   const products = await abacateRequest<AbacateProduct[]>('/products/list', { query: { limit: '100' } })
   const productId = products?.find((p) => p.externalId === externalId)?.id
     ?? (await abacateRequest<AbacateProduct>('/products/create', {
       method: 'POST',
       body: {
         externalId,
-        name: `${PLAN_NAME} — 1º mês promocional`,
-        description: `${PROMO_FIRST_MONTH.accessDays} dias de acesso completo ao Vynta`,
-        price: PROMO_FIRST_MONTH.priceCents,
+        name: `${PLAN_NAME} — ${isHoliday ? 'Especial de fim de ano (2 meses)' : '1º mês promocional'}`,
+        description: `${offer.accessDays} dias de acesso completo ao Vynta`,
+        price: offer.priceCents,
         currency: 'BRL',
       },
     })).id
@@ -280,9 +283,9 @@ export async function createPromoCheckout({ userId, appUrl, sessionId }: Omit<Cr
       userId,
       provider: 'abacatepay',
       providerTransactionId: checkout.id,
-      amount: PROMO_FIRST_MONTH.priceCents / 100,
+      amount: offer.priceCents / 100,
       status: 'PENDING',
-      rawStatus: PROMO_CHECKOUT_STATUS,
+      rawStatus: isHoliday ? HOLIDAY_CHECKOUT_STATUS : PROMO_CHECKOUT_STATUS,
     },
   })
 

@@ -1,9 +1,11 @@
 import { UserSubscriptionStatus, UserPlan } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { PLANS, PROMO_FIRST_MONTH, isPromoEligible, type BillingTier } from '@/lib/plans'
+import { HOLIDAY_OFFER, PLANS, PROMO_FIRST_MONTH, isPromoEligible, type BillingTier } from '@/lib/plans'
 
 /** rawStatus of the pending PaymentTransaction created for a first-month offer checkout. */
 export const PROMO_CHECKOUT_STATUS = 'promo_checkout_created'
+/** Same, for the year-end special. Honoured on payment even if the offer ended after the checkout was opened. */
+export const HOLIDAY_CHECKOUT_STATUS = 'holiday_checkout_created'
 import { notifyAdminsApprovedSale } from '@/services/push.service'
 
 interface ActivateVipInput {
@@ -92,7 +94,7 @@ export async function activateRecurringSubscription({
     checkoutId
       ? prisma.paymentTransaction.findUnique({ where: { providerTransactionId: checkoutId }, select: { id: true, status: true, rawStatus: true } })
       : null,
-    prisma.user.findUnique({ where: { id: userId }, select: { subscriptionId: true, subscriptionEndDate: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { subscriptionId: true, subscriptionEndDate: true, plan: true, subscriptionExpiresAt: true } }),
   ])
 
   // The account may have been deleted after checkout; never fail the webhook on a missing row.
@@ -101,14 +103,19 @@ export async function activateRecurringSubscription({
     return null
   }
 
-  // First-month offer: one-time charge, exactly PROMO_FIRST_MONTH.accessDays of access, no renewal.
-  const isPromo = pendingCheckout?.rawStatus === PROMO_CHECKOUT_STATUS
+  // One-time offers (first month / year-end special): fixed days of access, no renewal.
+  const isHoliday = pendingCheckout?.rawStatus === HOLIDAY_CHECKOUT_STATUS
+  const isPromo = isHoliday || pendingCheckout?.rawStatus === PROMO_CHECKOUT_STATUS
+  // The special is sold at signup too, so paying early must not eat the free days still left.
+  const trialLeftMs = isHoliday && current.plan === 'FREE_TRIAL' && current.subscriptionExpiresAt
+    ? Math.max(0, current.subscriptionExpiresAt.getTime() - now.getTime())
+    : 0
   // Subscribing while the promo month still runs keeps the days already paid for.
   const promoLeftMs = !isPromo && current?.subscriptionId?.startsWith('promo_') && current.subscriptionEndDate
     ? Math.max(0, current.subscriptionEndDate.getTime() - now.getTime())
     : 0
-  const endDate = new Date(now.getTime() + promoLeftMs + (isPromo
-    ? PROMO_FIRST_MONTH.accessDays
+  const endDate = new Date(now.getTime() + promoLeftMs + trialLeftMs + (isPromo
+    ? (isHoliday ? HOLIDAY_OFFER : PROMO_FIRST_MONTH).accessDays
     : plan.accessDays + RENEWAL_GRACE_DAYS) * 24 * 60 * 60 * 1000)
   if (isPromo) subscriptionId = `promo_${checkoutId}`
 

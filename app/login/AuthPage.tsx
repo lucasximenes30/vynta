@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Check, Eye, EyeOff, Loader2 } from 'lucide-react'
 import BrandLogo from '@/components/BrandLogo'
@@ -9,11 +10,13 @@ import { event as fbEvent } from '@/components/FacebookPixel'
 import { trackFunnelEvent } from '@/lib/funnel'
 import { getUtmMetadata } from '@/lib/utm'
 import { gtmEvent } from '@/lib/gtm'
-import { TRIAL_DAYS, isBillingTier } from '@/lib/plans'
+import { HOLIDAY_OFFER, TRIAL_DAYS, currentPromo, isBillingTier } from '@/lib/plans'
+import HolidayDecor from '@/components/holiday/HolidayDecor'
+import { useHolidaySeason } from '@/components/holiday/useHolidaySeason'
 import { forgetPushSync } from '@/lib/push'
 import { clearLocalTour } from '@/lib/tour'
 
-export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+export default function AuthPage({ mode, holiday: holidayInitial = false }: { mode: 'login' | 'register'; holiday?: boolean }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [name, setName] = useState('')
@@ -27,6 +30,10 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const planParam = searchParams.get('plan')
   const intendedPlan = isBillingTier(planParam) ? planParam : null
   const isRegister = mode === 'register'
+  const holiday = useHolidaySeason(holidayInitial)
+  const offer = currentPromo()
+  const [wantsOffer, setWantsOffer] = useState(searchParams.get('offer') === 'fim-de-ano')
+  const takeOffer = isRegister && holiday && offer.id === 'holiday' && wantsOffer
 
   useEffect(() => {
     forgetPushSync()
@@ -73,7 +80,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       }
 
       if (isRegister) {
-        trackFunnelEvent('signup_completed', intendedPlan ? { planTier: intendedPlan } : undefined)
+        trackFunnelEvent('signup_completed', takeOffer ? { planTier: 'promo', offer: 'holiday' } : intendedPlan ? { planTier: intendedPlan } : undefined)
         fbEvent('CompleteRegistration', { currency: 'BRL', value: 0, content_name: 'Trial 7 dias' }, data.eventId)
         gtmEvent('sign_up', intendedPlan ? { plan_tier: intendedPlan } : undefined)
       }
@@ -89,7 +96,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       // cache / middleware redirects computed while logged out must not be reused.
       // After signup, give the browser pixel a moment to flush CompleteRegistration before unloading.
       if (isRegister) await new Promise((r) => setTimeout(r, 300))
-      window.location.replace(isRegister && intendedPlan ? `/subscription?plan=${intendedPlan}&welcome=1` : '/dashboard')
+      window.location.replace(takeOffer ? '/subscription?offer=promo&welcome=1' : isRegister && intendedPlan ? `/subscription?plan=${intendedPlan}&welcome=1` : '/dashboard')
     } catch {
       setError('Erro de conexão. Verifique sua internet e tente novamente.')
       setLoading(false)
@@ -99,6 +106,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   return (
     <div className="relative flex min-h-dvh items-center justify-center overflow-y-auto bg-[#07080c] px-4 py-10 sm:px-6">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[600px] bg-[radial-gradient(ellipse_at_top,rgba(50,104,91,0.25),transparent_60%)]" />
+
+      <HolidayDecor initial={holidayInitial} className="fixed inset-0" />
 
       <div className="relative w-full max-w-[420px] animate-auth-fade">
         <Link href="/" className="mx-auto mb-8 flex w-fit" aria-label="Voltar para o início">
@@ -179,6 +188,20 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             </div>
           </Field>
 
+          {isRegister && holiday && offer.id === 'holiday' && (
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium text-surface-200">Como quer começar?</legend>
+              <StartOption checked={!wantsOffer} onSelect={() => setWantsOffer(false)} title={`${TRIAL_DAYS} dias grátis`} text="Sem cartão. Decida depois." />
+              <StartOption
+                checked={wantsOffer}
+                onSelect={() => setWantsOffer(true)}
+                title="Aproveite a promoção de Natal"
+                text={`${offer.periodLabel} por ${offer.priceLabel}. ${offer.chargeLabel}, até ${HOLIDAY_OFFER.endsLabel}, e os ${TRIAL_DAYS} dias grátis continuam valendo.`}
+                image
+              />
+            </fieldset>
+          )}
+
           {error && (
             <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-200">
               {error}
@@ -200,7 +223,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading
                   ? isRegister ? 'Criando sua conta...' : 'Entrando...'
-                  : isRegister ? `Testar ${TRIAL_DAYS} dias grátis` : 'Entrar'}
+                  : takeOffer ? 'Criar conta e ver a promoção' : isRegister ? `Testar ${TRIAL_DAYS} dias grátis` : 'Entrar'}
               </>
             )}
           </button>
@@ -250,6 +273,19 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         </div>
       )}
     </div>
+  )
+}
+
+function StartOption({ checked, onSelect, title, text, image }: { checked: boolean; onSelect: () => void; title: string; text: string; image?: boolean }) {
+  return (
+    <label className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition focus-within:ring-2 focus-within:ring-brand-300 ${checked ? 'border-sprout-lime bg-sprout-lime/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}>
+      <input type="radio" name="start" checked={checked} onChange={onSelect} className="h-4 w-4 shrink-0 accent-[#c8e88b]" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-white">{title}</span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-surface-300">{text}</span>
+      </span>
+      {image && <Image src="/assets/mascot/holiday-v1.webp" alt="" width={640} height={640} sizes="64px" className="h-16 w-16 shrink-0" />}
+    </label>
   )
 }
 

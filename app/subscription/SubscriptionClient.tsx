@@ -125,7 +125,7 @@ export default function SubscriptionClient({ session, promoEligible, onPromoMont
           )}
           {onPromoMonth && (
             <p className="mx-auto max-w-md rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
-              Você está no mês promocional. Assine agora e os dias que faltam são somados ao seu plano.
+              Você está no período promocional. Assine agora e os dias que faltam são somados ao seu plano.
             </p>
           )}
         </div>
