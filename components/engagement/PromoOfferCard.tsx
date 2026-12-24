@@ -47,7 +47,7 @@ export default function PromoOfferCard({ source }: { source: string }) {
   return (
     <div className="mx-auto max-w-4xl rounded-3xl border border-emerald-400/40 bg-gradient-to-br from-emerald-500/[0.12] via-brand-500/[0.08] to-transparent p-6 md:p-8 flex flex-col md:flex-row md:items-center gap-6">
       {holiday && (
-        <Image src="/assets/mascot/holiday-v1.webp" alt="Brotô de braços cruzados, com chapéu de Natal" width={640} height={640} sizes="144px" className="mx-auto h-auto w-32 shrink-0 md:mx-0 md:w-36" />
+        <Image src="/assets/mascot/holiday-v2.webp" alt="Brotô de braços cruzados, com chapéu de Natal" width={640} height={640} sizes="144px" className="mx-auto h-auto w-32 shrink-0 md:mx-0 md:w-36" />
       )}
       <div className="flex-1 space-y-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300">

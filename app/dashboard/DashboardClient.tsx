@@ -184,7 +184,7 @@ export default function DashboardClient({
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
             <HolidayDecor initial={holiday} className="absolute inset-0" />
             {holiday && (
-              <Image src="/assets/mascot/holiday-v1.webp" alt="" width={640} height={640} sizes="176px" className="pointer-events-none absolute bottom-0 right-4 hidden h-auto w-44 lg:block" />
+              <Image src="/assets/mascot/holiday-v2.webp" alt="" width={640} height={640} sizes="176px" className="pointer-events-none absolute bottom-0 right-4 hidden h-auto w-44 lg:block" />
             )}
             <div className={`relative z-10 space-y-3 sm:space-y-4 ${holiday ? 'pt-3 lg:pr-48' : ''}`}>
               <div className="hidden sm:flex items-center gap-2">

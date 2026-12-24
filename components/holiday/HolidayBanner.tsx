@@ -14,7 +14,7 @@ export default function HolidayBanner({ initial }: { initial: boolean }) {
 
   return (
     <div className="relative mt-12 grid items-center gap-6 overflow-hidden rounded-3xl border border-sprout-lime/40 bg-gradient-to-br from-[#294e48] to-[#211d2c] p-7 text-center md:grid-cols-[180px_1fr] md:p-9 md:text-left">
-      <Image src="/assets/mascot/holiday-v1.webp" alt="Brotô de braços cruzados e sorrindo, com chapéu de Natal" width={640} height={640} sizes="180px" className="mx-auto h-auto w-40 md:w-full" />
+      <Image src="/assets/mascot/holiday-v2.webp" alt="Brotô de braços cruzados e sorrindo, com chapéu de Natal" width={640} height={640} sizes="180px" className="mx-auto h-auto w-40 md:w-full" />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sprout-lime">Especial de fim de ano · até {HOLIDAY_OFFER.endsLabel}</p>
         <h3 className="mt-3 text-balance font-display text-3xl font-semibold tracking-tight text-[#f5f2fa] md:text-4xl">

@@ -284,7 +284,7 @@ function StartOption({ checked, onSelect, title, text, image }: { checked: boole
         <span className="block text-sm font-semibold text-white">{title}</span>
         <span className="mt-0.5 block text-xs leading-relaxed text-surface-300">{text}</span>
       </span>
-      {image && <Image src="/assets/mascot/holiday-v1.webp" alt="" width={640} height={640} sizes="64px" className="h-16 w-16 shrink-0" />}
+      {image && <Image src="/assets/mascot/holiday-v2.webp" alt="" width={640} height={640} sizes="64px" className="h-16 w-16 shrink-0" />}
     </label>
   )
 }
