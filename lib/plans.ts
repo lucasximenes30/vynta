@@ -50,11 +50,11 @@ export const PROMO_FIRST_MONTH = {
 
 /**
  * Year-end special: replaces the first-month offer until `endsAt`. Same one-time charge, longer access.
- * `priceCents` is the TOTAL charged. To sell both months for a single R$ 14,90, set it to 1490;
- * every screen, e-mail, push and checkout derives its copy from here.
+ * `priceCents` is the TOTAL charged for both months; every screen, e-mail, push and checkout
+ * derives its copy from here.
  */
 export const HOLIDAY_OFFER = {
-  priceCents: 2980,
+  priceCents: 1490,
   months: 2,
   accessDays: 60,
   startsAt: '2026-12-24T00:00:00-03:00',
@@ -86,7 +86,8 @@ export function currentPromo(now: number = Date.now()): PromoOffer {
   if (isHolidaySeason(now)) {
     const { priceCents, months, accessDays } = HOLIDAY_OFFER
     const total = formatBRL(priceCents)
-    const perMonth = priceCents > PROMO_FIRST_MONTH.priceCents
+    // Above the first-month price the headline is shown per month, with the total in chargeLabel.
+    const perMonth = (priceCents as number) > PROMO_FIRST_MONTH.priceCents
     return {
       id: 'holiday',
       priceCents,
